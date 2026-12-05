@@ -116,6 +116,7 @@ export interface DraftRound {
 }
 
 export interface HostRoundInfo extends RoundSummary {
+  presetId: string;
   results: Record<PlayerId, PlayerResult> | null;
   lineup: Lineup;
 }

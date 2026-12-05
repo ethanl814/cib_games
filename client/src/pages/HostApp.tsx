@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { HostPayload, HostRoundInfo } from '../../../shared/types';
 import { ConnDot, ConnectionBanner, StandingsTable, standingsCsv } from '../components/common';
 import { LineupEditor, SettingsForm } from '../components/host';
+import { RunOfShow } from '../components/RunOfShow';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
 import { cx, downloadText, money } from '../util';
@@ -181,6 +182,7 @@ export function HostApp() {
         <div className="host-layout">
           <PlayersPanel v={v} cmd={cmd} />
           <div className="stack">
+            <RunOfShow v={v} cmd={cmd} />
             {live ? <LiveRound v={v} r={live} cmd={cmd} connected={connected} /> : <NewRound v={v} cmd={cmd} />}
             {!live && v.current?.status === 'finished' && v.game != null && GAME_UI[v.current.gameId] && (
               <details className="panel">

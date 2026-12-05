@@ -590,7 +590,7 @@ export class Hub {
   }
 
   private hostRound(r: RoundRec): HostRoundInfo {
-    return { ...this.summary(r), results: r.results, lineup: r.lineup };
+    return { ...this.summary(r), presetId: r.presetId, results: r.results, lineup: r.lineup };
   }
 
   viewFor(sid: string, standings: StandingsView = this.standings()): ViewPayload | null {

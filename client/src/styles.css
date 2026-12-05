@@ -555,6 +555,62 @@ details summary {
   margin: 12px 0 2px;
 }
 
+/* ---------- run of show (host) */
+.ros summary {
+  color: var(--text);
+}
+.ros-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.ros-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.ros-step + .ros-step {
+  margin-top: 2px;
+}
+.ros-step .ros-body {
+  flex: 1;
+}
+.ros-step .pill {
+  margin-left: 6px;
+}
+.ros-mark {
+  width: 16px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ros-step.done .ros-mark {
+  color: var(--good);
+}
+.ros-step.done b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.ros-step.next {
+  background: #0f2a24;
+  border: 1px solid #14532d;
+}
+.ros-step.next .ros-mark {
+  color: var(--accent);
+}
+.ros-step.live {
+  background: #10223f;
+  border: 1px solid #1e40af;
+}
+.ros-step.live .ros-mark {
+  color: var(--good);
+}
+.ros-step.na {
+  opacity: 0.45;
+}
+
 /* ---------- screen (projector) */
 body[data-page='screen'] {
   font-size: 22px;
