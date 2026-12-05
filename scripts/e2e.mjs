@@ -53,7 +53,7 @@ const step = (m) => console.log(`[e2e] ${m}`);
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: name.startsWith('player') || name.startsWith('host') });
 
 async function newPage(viewport, label) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(args.scale ?? 1) });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${label} console: ${m.text()}`));
