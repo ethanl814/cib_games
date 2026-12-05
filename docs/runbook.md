@@ -23,16 +23,28 @@ Everything the host needs on the night, in order. Game rules and debrief notes l
 
 ## Running each game
 
-The same loop for every game:
+Follow **Tonight's plan** at the top of the host page. It lists the nine rounds in order, ticks off what's been played, highlights the next step with a one-line note on what to say, and folds to one line while a round is live. For each step:
 
-1. Host page → pick the game's preset (practice first).
-2. Look at the groups/tables/committees. Late arrivals: *+ Add N new players*. Someone leaving: `out` next to their name before you start.
-3. *Start round*. Projector → *Game*.
-4. During the round you can pause, skip ahead (*Next period/phase now*), change the timer, end early (what's done counts) or abort (nothing counts).
+1. **Set up** on the highlighted step.
+2. Look at the groups / tables / committees. Late arrivals: *+ Add N new players*. Someone leaving: `out` next to their name before you start.
+3. **Start round.** The projector switches to the game by itself.
+4. During the round you can pause, skip ahead (the game's *now ⏭* button), change the timer, end early (what's done counts) or abort (nothing counts).
 5. When it ends, the projector shows the reveal: this is the moment to debrief.
 6. Between games: projector → *Standings*.
 
-Suggested night (~2 hours): Spread Cartel (~25 min) → break → Throw (~40 min) → The Peg (~35 min) → final standings. Details per game are in `docs/games/`.
+| Step | Game · round | ~min | Counts? |
+|---|---|---|---|
+| 1 | Spread Cartel · Tutorial | 5 | practice |
+| 2 | Spread Cartel · Round 1 | 7 | ✓ |
+| 3 | Spread Cartel · Round 2 (leniency) | 8 | ✓ |
+| – | break, standings on the projector | 10 | |
+| 4 | Throw · Tutorial | 7 | practice |
+| 5–7 | Throw · Blocks 1, 2, 3 (honest → throwing allowed → Form 4) | 3 × 8 | ✓ |
+| 8 | The Peg · Tutorial (1 episode) | 6 | practice |
+| 9 | The Peg · Main game (everyone sits on a committee once) | 25 | ✓ |
+| – | final standings | 5 | |
+
+About two hours with debriefs. Short on time? Use the *now ⏭* button, drop Throw Block 3, or end The Peg early (completed episodes count, but players whose committee hasn't served yet miss their committee points). Rules, numbers and debrief notes per game are in `docs/games/`.
 
 ## When something goes wrong
 
@@ -40,7 +52,7 @@ Suggested night (~2 hours): Spread Cartel (~25 min) → break → Throw (~40 min
 |---|---|
 | A player can't get in: "name is taken" | It's their name with a different PIN. Host → `⋯ → Reset PIN` and tell them the new one. |
 | A player's laptop died | Log in on any other laptop with the same name + PIN. They rejoin the round in progress. |
-| A player shows a red dot | They're offline. The game plays a safe default for them until they're back (see each game's doc). |
+| A player shows a red dot | They're offline. The game plays a safe default until they're back: Spread Cartel keeps their last quote; Throw plays their seat by the house rule (hit below 17); The Peg keeps their last attack size (committee members' teammates decide without them). |
 | Someone joined twice under two names | Host → `⋯ → Remove` on the extra one (only between rounds). |
 | Round started with the wrong settings | *Abort* (nothing counts) and start again. |
 | A practice round got scored, or vice versa | *Rounds played* → tick or untick *scored*. |

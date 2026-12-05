@@ -118,8 +118,9 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 
 | Piece | State |
 |---|---|
-| Platform: join with PIN, host dashboard, projector, groups that avoid repeat partners, rank-point standings, autosave + browser backup, bots | ✅ built and tested |
+| Platform: join with PIN, host dashboard with run-of-show, projector, groups that avoid repeat partners, rank-point standings, autosave + browser backup, bots | ✅ built and tested |
 | Spread Cartel | ✅ playable, 4 presets ([rules and host guide](games/spread-cartel.md)) |
-| Throw | next |
-| The Peg | after Throw |
+| Throw | ✅ playable, 5 presets ([rules and host guide](games/throw.md)) |
+| The Peg | ✅ playable, 3 presets ([rules and host guide](games/peg.md)) |
+| Whole night with 15 players (sockets and real browsers), restarts and network chaos | ✅ tested |
 | Dress rehearsal on the hosted URL with bots + a few members | before the session |

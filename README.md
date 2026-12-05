@@ -7,10 +7,10 @@ Players compete individually on their own laptops. The host runs everything from
 | Game | Status | Docs |
 |---|---|---|
 | **Spread Cartel**: collude on wide spreads, catch cheaters, survive the regulator | ✅ playable | [docs/games/spread-cartel.md](docs/games/spread-cartel.md) |
-| **Throw**: the card game | planned | [docs/game-ideas.md](docs/game-ideas.md) |
-| **The Peg**: currency attack vs rotating central bank committees | planned | [docs/game-ideas.md](docs/game-ideas.md) |
+| **Throw**: the card game: trade who wins the hand while each seat's owner controls its draws (and can throw it) | ✅ playable | [docs/games/throw.md](docs/games/throw.md) |
+| **The Peg**: attack a currency peg on noisy private signals; rotating central bank committees defend it | ✅ playable | [docs/games/peg.md](docs/games/peg.md) |
 
-Plan for the first session: [docs/event-plan.md](docs/event-plan.md).
+On the night: [docs/runbook.md](docs/runbook.md) (step by step for the host). Background: [docs/event-plan.md](docs/event-plan.md).
 
 ---
 
@@ -39,7 +39,7 @@ The game runs on [Render](https://render.com)'s free tier. Players just open a w
 | `/host` | you | players, set up rounds (preset, settings, groups), start/pause/end, standings, backups |
 | `/screen` | projector | join screen → live game → reveal → standings. Choose what it shows from the host bar |
 
-Typical flow for a game: **pick a preset** (Tutorial / Round 1 / Round 2 / Expert) → glance at the groups (they're shuffled to avoid repeat partners; *Reshuffle* or move people by hand) → optionally tweak any setting → **Start round** → when it ends, the projector shows the reveal → next round.
+The host page opens with **Tonight's plan**: all nine rounds of the night in order (Spread Cartel → Throw → The Peg, practice round first in each), with what's done, what's live, what's next and a one-line note on what to say. For each step: **Set up** → glance at the groups/tables/committees (shuffled to avoid repeat partners; *Reshuffle* or move people by hand) → optionally tweak any setting → **Start round** → skip ahead with the game's *now ⏭* button if you're short of time → when it ends, the projector shows the reveal → *Standings* between games → next step. Any game and preset can also be started by hand from *Start a round*. Edit the plan in `client/src/runOfShow.ts`.
 
 - A player who closes their laptop or loses Wi-Fi is put back automatically when they return; from another device they log in with the same name + PIN. Forgotten PIN: host → player's `⋯` → *Reset PIN*.
 - Practice rounds never count. You can flip any finished round between *scored* and *practice* later.
@@ -74,13 +74,13 @@ opens the client on http://localhost:5173 (host key `dev`) with the server on :3
 npm test
 ```
 
-runs unit tests (game math, grouping, standings) and integration tests (a real server with 15 to 40 socket players: joining, name protection, chat privacy, dropped connections, pause/resume, restart recovery).
+runs unit tests (each game's rules and math, grouping, standings) and integration tests over real sockets: 15 to 40 players joining, name protection, hidden-information privacy, dropped connections, pause/resume and restart recovery in every game, a network-chaos run per game, and a whole night (all nine steps, all three games, two mid-round restarts) with the combined standings checked.
 
 ```bash
 npm run build && npm run e2e
 ```
 
-runs the real-browser checks (needs Playwright installed globally), one scenario per game in `scripts/e2e/`: 12 player browsers (each its own profile, like separate laptops), a host and a projector join through the UI and play; the Spread Cartel scenario also reloads a player mid-round and kills the server, which comes back empty and is restored from the host's browser backup. `npm run e2e -- cartel --players 15 --scale 2` runs one scenario with 15 players and sharp screenshots. Screenshots land in `e2e-shots/<scenario>/`.
+runs the real-browser checks (needs Playwright installed globally) in `scripts/e2e/`: 12 player browsers (each its own profile, like separate laptops), a host and a projector join through the UI and play. One scenario per game (`cartel`, `throw`, `peg`), plus `night`, where the host runs the whole night from the run-of-show panel. The Spread Cartel scenario also reloads a player mid-round and kills the server, which comes back empty and is restored from the host's browser backup. `npm run e2e -- night --players 15 --scale 2` runs one scenario with 15 players and sharp screenshots. Screenshots land in `e2e-shots/<scenario>/`.
 
 ### How it's built
 
