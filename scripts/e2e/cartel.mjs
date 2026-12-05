@@ -18,7 +18,9 @@ export async function run(ctx) {
   const host = await ctx.openHost();
   await host.getByText(`${N} online / ${N}`).waitFor();
   if (host.url().includes('key=')) throw new Error('host key was left in the URL');
-  await host.getByRole('button', { name: 'Tutorial (practice)' }).click();
+  // several games have a "Tutorial (practice)" preset: click the one on the Spread Cartel card
+  const cartelCard = host.locator('.panel .panel').filter({ hasText: 'Collude on wide spreads' });
+  await cartelCard.getByRole('button', { name: 'Tutorial (practice)' }).click();
   await host.getByRole('button', { name: /Start round/ }).waitFor();
   await shot(host, 'host-1-draft');
   await host.getByRole('button', { name: /Start round/ }).click();
@@ -54,7 +56,7 @@ export async function run(ctx) {
   await shot(screen, 'screen-3-reveal', false);
 
   step('a scored Standard round, then standings on the projector');
-  await host.getByRole('button', { name: 'Round 1: Standard' }).click();
+  await cartelCard.getByRole('button', { name: 'Round 1: Standard' }).click();
   await host.getByRole('button', { name: /Start round/ }).click();
   await Promise.all(players.map((p) => quoteHeading(p).waitFor()));
   await Promise.all(players.map((p, i) => p.locator('.width-buttons button').nth(1 + (i % 4)).click()));

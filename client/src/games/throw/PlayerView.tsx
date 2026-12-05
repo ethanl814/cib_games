@@ -1,0 +1,353 @@
+import { useState } from 'react';
+import type { Ack } from '../../../../shared/types';
+import { Countdown } from '../../components/common';
+import { cx, money, pnlClass } from '../../util';
+import { Card, ProbBar, RulesText, SeatCards, type ThrowPlayerView, ownText, seatName, signed } from './common';
+
+type Emit = (event: string, payload?: unknown) => Promise<Ack>;
+type Seat = ThrowPlayerView['seats'][number];
+
+export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPlayerView; emit: Emit; roundId: string; label: string; practice: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  const [entry, setEntry] = useState<Record<number, { price: string; qty: string }>>({});
+  const [rulesOpen, setRulesOpen] = useState(g.hand <= 1 && g.drawRound === 0);
+  const finished = g.status === 'finished';
+  const me = g.seats[g.mySeat];
+
+  async function act(action: unknown) {
+    const res = await emit('action', { roundId, action });
+    setError(res.ok ? null : res.error ?? 'Something went wrong.');
+    return res;
+  }
+
+  const getEntry = (i: number) => entry[i] ?? { price: '', qty: '1' };
+  const setPrice = (i: number, price: number | string) => setEntry((e) => ({ ...e, [i]: { ...getEntry(i), price: String(price) } }));
+  const setQty = (i: number, qty: string) => setEntry((e) => ({ ...e, [i]: { ...getEntry(i), qty } }));
+
+  return (
+    <div className="throw-player">
+      <div className="panel throw-head">
+        <div>
+          <div className="muted small">
+            Throw · {label} {practice && !/practice/i.test(label) && <span className="pill practice">practice</span>}
+          </div>
+          <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>
+            Table {g.table.label} · Hand {g.hand}/{g.hands} · <span className={cx(g.phase === 'decide' && 'warn')}>{g.phaseLabel}</span>
+          </div>
+        </div>
+        <div style={{ flex: 1 }} />
+        <div className="throw-head-stat">
+          <div className="muted small">Settled P&amp;L</div>
+          <div className={cx('num', pnlClass(finished ? g.cash : g.roundPnl))} style={{ fontWeight: 700 }}>
+            {money(finished ? g.cash : g.roundPnl)}
+          </div>
+        </div>
+        {!finished && g.phase !== 'settle' && (
+          <div className="throw-head-stat">
+            <div className="muted small">This hand: cash</div>
+            <div className={cx('num', pnlClass(g.handCash))} style={{ fontWeight: 700 }}>
+              {money(g.handCash, true)}
+            </div>
+          </div>
+        )}
+        {!finished && (
+          <div className="throw-head-stat" style={{ minWidth: 80 }}>
+            <div className="muted small">{g.status === 'paused' ? 'Paused' : 'Ends in'}</div>
+            <Countdown endsAt={g.phaseEndsAt} pausedMs={g.pausedRemainingMs} className="throw-clock" />
+          </div>
+        )}
+      </div>
+
+      {error && <div className="banner bad">{error}</div>}
+
+      {g.phase === 'decide' && !finished && (
+        <div className={cx('throw-decide', g.canDecide && 'mine')}>
+          {g.canDecide ? (
+            <>
+              <span>
+                <b>Your seat ({seatName(g.mySeat)})</b>: total <b className="num">{me.total}</b>
+                {me.soft ? ' (soft)' : ''}. Hit or stand?
+              </span>
+              <button className={cx('throw-hit', me.myDecision === 'hit' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'hit' })}>
+                HIT
+              </button>
+              <button className={cx('throw-stand', me.myDecision === 'stand' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'stand' })}>
+                STAND
+              </button>
+              <span className="muted small">{me.myDecision ? `You chose ${me.myDecision.toUpperCase()} (you can change until the bell)` : 'No choice = hit below 17'}</span>
+            </>
+          ) : (
+            <span className="muted">Owners are choosing hit or stand. Trading stays open.</span>
+          )}
+        </div>
+      )}
+
+      {g.result && <Reveal g={g} />}
+
+      <div className="throw-seats" style={{ gridTemplateColumns: `repeat(${g.seats.length}, minmax(0, 1fr))` }}>
+        {g.seats.map((seat) => (
+          <SeatColumn
+            key={seat.index}
+            g={g}
+            seat={seat}
+            entry={getEntry(seat.index)}
+            onPrice={(p) => setPrice(seat.index, p)}
+            onQty={(q) => setQty(seat.index, q)}
+            act={act}
+          />
+        ))}
+      </div>
+
+      <div className="throw-bottom">
+        <div className="panel">
+          <h3>Market check</h3>
+          <div className="small">
+            Sum of best bids <b className="num">{g.sumBids ?? '–'}</b> · sum of best asks <b className="num">{g.sumAsks ?? '–'}</b>
+          </div>
+          <div className="muted small" style={{ marginTop: 2 }}>
+            One seat always pays 100. {g.sumBids !== null && g.sumBids > 100 ? <b className="pos">Bids add to over 100: sell them all!</b> : g.sumAsks !== null && g.sumAsks < 100 ? <b className="pos">Asks add to under 100: buy them all!</b> : 'No free lunch right now.'}
+          </div>
+          {g.myHistory.length > 0 && (
+            <div className="small" style={{ marginTop: 8 }}>
+              Hands:{' '}
+              {g.myHistory.map((h) => (
+                <span key={h.hand} className={cx('num', pnlClass(h.pnl))} style={{ marginRight: 8 }}>
+                  #{h.hand} {money(h.pnl, true)}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="panel throw-tape">
+          <h3>Tape (this hand)</h3>
+          {g.tape.length === 0 && <div className="muted small">No trades yet.</div>}
+          {g.tape.map((x) => (
+            <div key={x.id} className={cx('small num', x.mine === 'buy' && 'pos', x.mine === 'sell' && 'neg')}>
+              {seatName(x.seat)} · {x.qty} @ {x.price}
+              {x.mine ? ` (you ${x.mine === 'buy' ? 'bought' : 'sold'})` : ''}
+            </div>
+          ))}
+        </div>
+        <div className="panel">
+          {g.rules.form4 === 'phase' && (
+            <>
+              <h3>Form 4: owners&apos; positions in their own seat</h3>
+              {g.form4.length === 0 ? (
+                <div className="muted small">Published after each trading window.</div>
+              ) : (
+                <table className="small">
+                  <tbody>
+                    {g.form4
+                      .slice()
+                      .reverse()
+                      .slice(0, 3)
+                      .map((f) => (
+                        <tr key={f.label}>
+                          <td className="muted">{f.label.replace(/^Hand \d+: /, '')}</td>
+                          {f.positions.map((p, i) => (
+                            <td key={i} className={cx('num r', p !== null && p < 0 && 'neg', p !== null && p > 0 && 'pos')}>
+                              {p === null ? '' : `S${i + 1} ${ownText(p)}`}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          )}
+          <details open={rulesOpen} onToggle={(e) => setRulesOpen((e.target as HTMLDetailsElement).open)} style={{ marginTop: g.rules.form4 === 'phase' ? 8 : 0 }}>
+            <summary>Rules for this round</summary>
+            <div style={{ marginTop: 6 }}>
+              <RulesText rules={g.rules} />
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {g.final && (
+        <div className="panel">
+          <h2>Round over</h2>
+          <p>
+            Your P&amp;L <b className={cx('num', pnlClass(g.final.pnl))}>{money(g.final.pnl)}</b>
+            {g.rules.dealMode === 'duplicate' && (
+              <>
+                {' '}
+                · score (vs. players with the same cards) <b className={cx('num', pnlClass(g.final.score))}>{money(g.final.score)}</b>
+              </>
+            )}
+          </p>
+          <table style={{ maxWidth: 520 }}>
+            <thead>
+              <tr>
+                <th>Table {g.table.label}</th>
+                <th className="r">P&amp;L</th>
+                {g.rules.dealMode === 'duplicate' && <th className="r">Score</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {g.final.table.map((r) => (
+                <tr key={r.id} className={r.id === g.me ? 'me' : undefined}>
+                  <td>{r.name}</td>
+                  <td className={cx('r num', pnlClass(r.pnl))}>{money(r.pnl)}</td>
+                  {g.rules.dealMode === 'duplicate' && <td className={cx('r num', pnlClass(r.score))}>{money(r.score)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SeatColumn({
+  g,
+  seat,
+  entry,
+  onPrice,
+  onQty,
+  act,
+}: {
+  g: ThrowPlayerView;
+  seat: Seat;
+  entry: { price: string; qty: string };
+  onPrice: (p: number | string) => void;
+  onQty: (q: string) => void;
+  act: (a: unknown) => Promise<Ack>;
+}) {
+  const winner = g.result?.winners.includes(seat.index);
+  const price = Number(entry.price);
+  const qty = Math.max(1, Math.round(Number(entry.qty) || 1));
+  const validPrice = Number.isInteger(price) && price >= 1 && price <= 99;
+  const status = g.result ? (seat.busted ? 'bust' : winner ? 'winner' : `${seat.total}`) : seat.busted ? 'bust' : seat.active ? 'live' : 'done';
+  const place = (side: 'buy' | 'sell', p: number, ioc = false) => act({ type: 'order', seat: seat.index, side, price: p, qty, ioc });
+  return (
+    <div className={cx('throw-seat', seat.mine && 'mine', winner && 'winner')} data-seat={seat.index}>
+      <div className="throw-seat-head">
+        <b>{seatName(seat.index)}</b>
+        <span className={cx('pill', status === 'live' && 'live', status === 'winner' && 'live')}>{status}</span>
+      </div>
+      <div className="small throw-owner">
+        {seat.owner ? (
+          <>
+            {seat.owner.name}
+            {seat.mine && <b className="pos"> · YOU</b>}
+          </>
+        ) : (
+          <span className="muted">House (draws to 17)</span>
+        )}
+      </div>
+      <div className="throw-seat-cards">
+        <SeatCards hidden={seat.hidden} hiddenCount={g.rules.hiddenCards} up={seat.up} drawn={seat.drawn} />
+        <div className="small muted">{seat.total !== null ? <b className="throw-total">{seat.total}</b> : <>showing {seat.showing}</>}</div>
+      </div>
+      <ProbBar value={seat.implied} win={winner} />
+      <div className="throw-ladder num">
+        {Array.from({ length: 3 }, (_, k) => seat.asks[2 - k] ?? null).map((lv, k) =>
+          lv ? (
+            <div key={`a${k}`} className={cx('ask', lv.mine > 0 && 'mineq')} onClick={() => onPrice(lv.price)} title="Click to use this price">
+              <span>{lv.price}</span>
+              <span>{lv.qty}</span>
+            </div>
+          ) : (
+            <div key={`a${k}`} className="empty">
+              <span />
+              <span />
+            </div>
+          ),
+        )}
+        <div className="mid small">
+          <span>
+            last {seat.last ?? '–'} · you <b className={cx(seat.myPos > 0 && 'pos', seat.myPos < 0 && 'neg')}>{signed(seat.myPos)}</b>
+          </span>
+        </div>
+        {Array.from({ length: 3 }, (_, k) => seat.bids[k] ?? null).map((lv, k) =>
+          lv ? (
+            <div key={`b${k}`} className={cx('bid', lv.mine > 0 && 'mineq')} onClick={() => onPrice(lv.price)} title="Click to use this price">
+              <span>{lv.price}</span>
+              <span>{lv.qty}</span>
+            </div>
+          ) : (
+            <div key={`b${k}`} className="empty">
+              <span />
+              <span />
+            </div>
+          ),
+        )}
+      </div>
+      <div className="throw-entry">
+        <input className="num" placeholder="price" value={entry.price} onChange={(e) => onPrice(e.target.value.replace(/\D/g, '').slice(0, 2))} aria-label={`${seatName(seat.index)} price`} />
+        <input className="num" value={entry.qty} onChange={(e) => onQty(e.target.value.replace(/\D/g, '').slice(0, 3))} aria-label={`${seatName(seat.index)} quantity`} />
+      </div>
+      <div className="throw-entry">
+        <button className="throw-buy" disabled={!g.canTrade || !validPrice || seat.cap.buy === 0} onClick={() => place('buy', price)}>
+          Bid
+        </button>
+        <button className="throw-sell" disabled={!g.canTrade || !validPrice || seat.cap.sell === 0} onClick={() => place('sell', price)}>
+          Offer
+        </button>
+      </div>
+      <div className="throw-entry">
+        <button className="small" disabled={!g.canTrade || seat.bestAsk === null || seat.cap.buy === 0} onClick={() => seat.bestAsk !== null && place('buy', seat.bestAsk, true)} title="Buy now at the best offer">
+          Buy {seat.bestAsk ?? ''}
+        </button>
+        <button className="small" disabled={!g.canTrade || seat.bestBid === null || seat.cap.sell === 0} onClick={() => seat.bestBid !== null && place('sell', seat.bestBid, true)} title="Sell now at the best bid">
+          Sell {seat.bestBid ?? ''}
+        </button>
+      </div>
+      {seat.myOrders.length > 0 && (
+        <div className="small throw-myorders">
+          {seat.myOrders.map((o) => (
+            <span key={o.id} className={o.side === 'buy' ? 'pos' : 'neg'}>
+              {o.side === 'buy' ? 'bid' : 'offer'} {o.qty}@{o.price}{' '}
+            </span>
+          ))}
+          <button className="small" onClick={() => act({ type: 'cancelAll', seat: seat.index })}>
+            cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Reveal({ g }: { g: ThrowPlayerView }) {
+  const r = g.result!;
+  const myPnl = g.myHistory.find((h) => h.hand === r.hand)?.pnl ?? 0;
+  const winText = r.winners.map((w) => `${seatName(w)} (${r.totals[w]})`).join(' and ');
+  return (
+    <div className="panel throw-reveal">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>
+          Hand {r.hand}: {winText} {r.winners.length > 1 ? 'split it' : 'wins'}
+        </h2>
+        <span>
+          Your hand P&amp;L <b className={cx('num', pnlClass(myPnl))}>{money(myPnl, true)}</b>
+        </span>
+      </div>
+      <div className="throw-reveal-grid">
+        {r.owners.map((o, i) => (
+          <div key={i} className={cx('throw-reveal-seat', r.winners.includes(i) && 'winner', r.suspectedThrow[i] && 'thrown')}>
+            <div className="small">
+              <b>{seatName(i)}</b> {o ? o.name : 'House'}
+            </div>
+            <div className="small">
+              {r.hidden[i].map((c) => (
+                <Card key={c} code={c} size="sm" />
+              ))}{' '}
+              → <b>{r.totals[i]}</b>
+              {r.busted[i] ? ' bust' : ''}
+            </div>
+            {o && <div className={cx('small', (r.ownerPos[i] ?? 0) < 0 && 'neg')}>owner: {ownText(r.ownerPos[i])}</div>}
+            {r.suspectedThrow[i] && (
+              <div className="small neg">
+                <span className="throw-badge">THROWN?</span> hit while short, then busted
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

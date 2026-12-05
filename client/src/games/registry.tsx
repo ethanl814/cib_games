@@ -6,6 +6,9 @@ import { CartelScreen } from './cartel/ScreenView';
 import { PegHost } from './peg/HostView';
 import { PegPlayer } from './peg/PlayerView';
 import { PegScreen } from './peg/ScreenView';
+import { ThrowHost } from './throw/HostView';
+import { ThrowPlayer } from './throw/PlayerView';
+import { ThrowScreen } from './throw/ScreenView';
 
 export interface PlayerViewProps {
   g: any;
@@ -28,5 +31,6 @@ export interface ScreenViewProps {
 /** Browser-side components for each game. Add new games here (and in server/games/registry.ts). */
 export const GAME_UI: Record<string, { Player: FC<PlayerViewProps>; Host: FC<HostViewProps>; Screen: FC<ScreenViewProps> }> = {
   cartel: { Player: CartelPlayer, Host: CartelHost, Screen: CartelScreen },
+  throw: { Player: ThrowPlayer, Host: ThrowHost, Screen: ThrowScreen },
   peg: { Player: PegPlayer, Host: PegHost, Screen: PegScreen },
 };
