@@ -3,10 +3,11 @@
 //   npm run bots -- --url https://your-app.onrender.com --n 12
 //   npm run bots -- --url http://localhost:3000 --n 15 --strategy grim
 //
-// Strategies: mix (default), collude, undercut, grim, random, idle. Bots join as "Bot 1".."Bot N"
-// with PIN 0000, rejoin automatically if the connection drops, and run until you press Ctrl-C.
+// Bots play every game. Default strategy 'mix' spreads behaviours across the bots in each game
+// (see scripts/bots/<game>.ts for the names). Bots join as "Bot 1".."Bot N" with PIN 0000,
+// rejoin automatically if the connection drops, and run until you press Ctrl-C.
 
-import { Bot, type CartelStrategy } from './botlib.js';
+import { Bot } from './botlib.js';
 
 const argv = process.argv.slice(2);
 const arg = (name: string, def: string) => {
@@ -18,16 +19,15 @@ const url = arg('url', 'http://localhost:3000');
 const n = Number(arg('n', '12'));
 const strategy = arg('strategy', 'mix');
 const prefix = arg('prefix', 'Bot');
-const mix: CartelStrategy[] = ['grim', 'collude', 'undercut', 'random'];
+const reactMs = Number(arg('react', '3000'));
 
 const bots: Bot[] = [];
 for (let i = 0; i < n; i++) {
-  const strat = (strategy === 'mix' ? mix[i % mix.length] : strategy) as CartelStrategy;
-  const b = new Bot({ url, name: `${prefix} ${i + 1}`, pin: '0000', strategy: strat, reactMs: 3000 });
+  const b = new Bot({ url, name: `${prefix} ${i + 1}`, pin: '0000', strategy, index: i, reactMs });
   try {
     await b.connect();
     bots.push(b);
-    console.log(`joined: ${b.name} (${strat})`);
+    console.log(`joined: ${b.name}`);
   } catch (e) {
     console.error(`${b.name}: ${(e as Error).message}`);
   }

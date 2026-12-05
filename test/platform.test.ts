@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupSizes, makeGroups, pairKey, recordPairs, type PairCounts } from '../server/grouping.js';
+import { groupSizes, makeGroups, makeGroupsBySizes, pairKey, recordPairs, tableSizes, type PairCounts } from '../server/grouping.js';
 import { makeRng } from '../server/rng.js';
 import { computeStandings, rankPoints, type ScoredRound } from '../server/standings.js';
 
@@ -12,6 +12,19 @@ describe('grouping', () => {
     expect(groupSizes(3, 4)).toEqual([3]);
     expect(groupSizes(1, 4)).toEqual([1]);
     expect(groupSizes(13, 3)).toEqual([4, 3, 3, 3]);
+  });
+
+  it('seats players at as few tables as possible, evenly', () => {
+    expect(tableSizes(10, 5)).toEqual([5, 5]);
+    expect(tableSizes(12, 5)).toEqual([4, 4, 4]);
+    expect(tableSizes(13, 5)).toEqual([5, 4, 4]);
+    expect(tableSizes(15, 5)).toEqual([5, 5, 5]);
+    expect(tableSizes(3, 5)).toEqual([3]);
+    const players = Array.from({ length: 13 }, (_, i) => `p${i}`);
+    const g = makeGroupsBySizes(players, tableSizes(13, 5), {}, makeRng(3));
+    expect(g.map((x) => x.length)).toEqual([5, 4, 4]);
+    expect(g.flat().sort()).toEqual(players.slice().sort());
+    expect(() => makeGroupsBySizes(players, [5, 5], {}, makeRng(3))).toThrow();
   });
 
   it('keeps everyone and avoids repeat pairings across rounds', () => {

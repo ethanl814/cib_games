@@ -14,6 +14,8 @@ export interface StartOptions {
   dataDir: string | null;
   clientDir?: string | null;
   tickMs?: number;
+  /** Minimum gap between room-wide view pushes. Bounds CPU on tiny hosts no matter how fast people click. */
+  broadcastMs?: number;
   log?: (msg: string) => void;
 }
 
@@ -76,13 +78,22 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   });
 
   // ---- pushing views
+  // The socket that acted gets its own view immediately (before its ack). Everyone else is updated by
+  // a throttled broadcast at most every `broadcastMs`, so CPU stays bounded on a 0.1-CPU free host
+  // even when 15 people are trading as fast as they can click.
   const lastSent = new Map<string, string>();
   const sockets = new Map<string, Socket>();
+  const broadcastMs = opts.broadcastMs ?? 100;
   let lastBroadcastRev = -1;
-  let flushQueued = false;
+  let lastFlushAt = 0;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   function flush(force = false): void {
-    flushQueued = false;
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    lastFlushAt = Date.now();
     if (!force && hub.rev === lastBroadcastRev) return;
     lastBroadcastRev = hub.rev;
     const standings = hub.standings();
@@ -97,24 +108,30 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     }
   }
   function queueFlush(): void {
-    if (flushQueued) return;
-    flushQueued = true;
-    setImmediate(() => flush());
+    if (flushTimer) return;
+    const wait = Math.max(0, lastFlushAt + broadcastMs - Date.now());
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      flush();
+    }, wait);
   }
-  function sendTo(sid: string): void {
+  function sendTo(sid: string, force = false): void {
     const sock = sockets.get(sid);
     const view = hub.viewFor(sid);
     if (!sock || !view) return;
     const { serverNow, ...rest } = view;
-    lastSent.set(sid, JSON.stringify(rest));
+    const key = JSON.stringify(rest);
+    if (!force && lastSent.get(sid) === key) return;
+    lastSent.set(sid, key);
     sock.emit('view', view);
   }
 
   /**
-   * Run a request, push any changed views, then acknowledge. Socket.IO keeps messages in order,
-   * so by the time a client sees the ack it already has the view that reflects its request.
+   * Run a request, send the caller its updated view, then acknowledge. Socket.IO keeps messages in
+   * order, so by the time a client sees the ack it already has the view that reflects its request.
+   * Everyone else catches up on the next throttled broadcast.
    */
-  function handler<T>(fn: (req: T) => Ack<unknown>, after?: () => void) {
+  function handler<T>(sock: Socket, fn: (req: T) => Ack<unknown>, forceView = false) {
     return (req: T, ack?: AckFn) => {
       let res: Ack<unknown>;
       try {
@@ -123,8 +140,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
         res = { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
       try {
-        after?.();
-        flush();
+        sendTo(sock.id, forceView);
+        if (hub.rev !== lastBroadcastRev) queueFlush();
       } catch (e) {
         log(`[cib] view push failed: ${(e as Error).message}`);
       }
@@ -135,11 +152,11 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   io.on('connection', (sock) => {
     hub.connect(sock.id);
     sockets.set(sock.id, sock);
-    sock.on('hello', handler((req: any) => hub.hello(sock.id, req), () => sendTo(sock.id)));
-    sock.on('join', handler((req: any) => hub.join(sock.id, req), () => sendTo(sock.id)));
-    sock.on('logout', handler(() => hub.logout(sock.id), () => sendTo(sock.id)));
-    sock.on('action', handler((req: any) => hub.playerAction(sock.id, req)));
-    sock.on('host', handler((req: any) => hub.hostCommand(sock.id, String(req?.cmd), req?.args)));
+    sock.on('hello', handler(sock, (req: any) => hub.hello(sock.id, req), true));
+    sock.on('join', handler(sock, (req: any) => hub.join(sock.id, req), true));
+    sock.on('logout', handler(sock, () => hub.logout(sock.id), true));
+    sock.on('action', handler(sock, (req: any) => hub.playerAction(sock.id, req)));
+    sock.on('host', handler(sock, (req: any) => hub.hostCommand(sock.id, String(req?.cmd), req?.args)));
     sock.on('disconnect', () => {
       hub.disconnect(sock.id);
       sockets.delete(sock.id);
@@ -196,6 +213,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       clearInterval(tickTimer);
       clearInterval(resendTimer);
       clearInterval(saveTimer);
+      if (flushTimer) clearTimeout(flushTimer);
       try {
         saveNow();
       } catch {

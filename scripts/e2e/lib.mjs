@@ -1,0 +1,134 @@
+// Shared harness for real-browser checks. Each scenario (scripts/e2e/<name>.mjs) exports
+// `async function run(ctx)`; scripts/e2e/run.mjs gives each scenario a fresh server and browser.
+//
+// The harness starts the BUILT server (npm run build first) with an empty data directory, exactly
+// like Render's free tier, and every player is a separate browser profile (like separate laptops).
+
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+// Playwright isn't a project dependency (it's large); use a globally installed copy.
+export function loadChromium() {
+  try {
+    return createRequire(import.meta.url)('playwright').chromium;
+  } catch {
+    console.error('Browser checks need Playwright: npm i -g playwright && npx playwright install chromium');
+    process.exit(1);
+  }
+}
+
+export const NAMES = ['Alex K', 'Priya S', 'Jordan L', 'Mei T', 'Sam R', 'Diego M', 'Hannah W', 'Omar F', 'Lena B', 'Chris P', 'Tara N', 'Ben Y', 'Ivy Q', 'Raj D', 'Zoe H', 'Max E', 'Nia O', 'Leo G', 'Ana V', 'Kai J'];
+
+function freePort() {
+  return new Promise((resolve) => {
+    const s = createServer();
+    s.listen(0, () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+}
+
+/** Errors that are expected while a server is deliberately down. */
+const RECONNECT_NOISE = /ERR_CONNECTION_REFUSED|WebSocket connection|Failed to load resource|socket\.io/i;
+
+export async function createContext({ name, url, players = 12, out = 'e2e-shots', scale = 1, key = 'e2e-key' }) {
+  const chromium = loadChromium();
+  const outDir = path.join(out, name);
+  mkdirSync(outDir, { recursive: true });
+  const port = url ? null : await freePort();
+  let server = null;
+  let expectingOutage = false;
+
+  async function startServerProc() {
+    const proc = spawn('node', ['dist/server.mjs'], {
+      env: { ...process.env, PORT: String(port), HOST_KEY: key, DATA_DIR: mkdtempSync(path.join(tmpdir(), 'cib-e2e-')), NODE_ENV: 'production' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    await new Promise((resolve, reject) => {
+      proc.stdout.on('data', (d) => d.toString().includes('listening') && resolve());
+      proc.on('exit', (c) => reject(new Error('server exited ' + c)));
+    });
+    return proc;
+  }
+  if (!url) server = await startServerProc();
+  const base = url ?? `http://localhost:${port}`;
+
+  const browser = await chromium.launch();
+  const errors = [];
+  const contexts = [];
+
+  const ctx = {
+    name,
+    base,
+    key,
+    players,
+    managed: !url,
+    errors,
+    browser,
+    step: (m) => console.log(`[e2e:${name}] ${m}`),
+    shot: (page, file, fullPage = true) => page.screenshot({ path: path.join(outDir, `${file}.png`), fullPage }),
+    async newPage(viewport, label) {
+      const bctx = await browser.newContext({ viewport, deviceScaleFactor: Number(scale) });
+      contexts.push(bctx);
+      const page = await bctx.newPage();
+      page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
+      page.on('console', (m) => {
+        if (m.type() !== 'error') return;
+        if (expectingOutage && RECONNECT_NOISE.test(m.text())) return;
+        errors.push(`${label} console: ${m.text()}`);
+      });
+      page.on('dialog', (d) => d.accept());
+      return page;
+    },
+    async openScreen() {
+      const page = await ctx.newPage({ width: 1920, height: 1080 }, 'screen');
+      await page.goto(`${base}/screen`);
+      return page;
+    },
+    async openHost() {
+      const page = await ctx.newPage({ width: 1500, height: 950 }, 'host');
+      await page.goto(`${base}/host?key=${key}`);
+      await page.getByText('Players', { exact: false }).first().waitFor();
+      return page;
+    },
+    /** Join `n` players through the real join form, in parallel. Returns pages in order. */
+    async joinPlayers(n = players, viewport = { width: 1366, height: 820 }) {
+      const pages = [];
+      await Promise.all(
+        Array.from({ length: n }, async (_, i) => {
+          const page = await ctx.newPage(viewport, `player${i}`);
+          await page.goto(base);
+          await page.getByPlaceholder('e.g. Alex K').fill(NAMES[i % NAMES.length] + (i >= NAMES.length ? ` ${i}` : ''));
+          await page.getByPlaceholder('••••').fill(String(1000 + i));
+          await page.getByRole('button', { name: 'Join' }).click();
+          await page.getByText("You're in").or(page.getByText('You’re in')).first().waitFor();
+          pages[i] = page;
+        }),
+      );
+      return pages;
+    },
+    /** Kill the server and start an EMPTY one on the same address (what a Render restart does). */
+    async crashAndRestartEmpty() {
+      if (!server) throw new Error('crash test needs a managed server');
+      expectingOutage = true;
+      server.removeAllListeners('exit');
+      server.kill('SIGKILL');
+      await new Promise((r) => server.once('exit', r));
+      server = await startServerProc();
+    },
+    endOutage() {
+      expectingOutage = false;
+    },
+    async close() {
+      for (const c of contexts) await c.close().catch(() => {});
+      await browser.close();
+      server?.kill();
+    },
+  };
+  return ctx;
+}

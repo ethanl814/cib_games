@@ -382,9 +382,9 @@ export class Hub {
           d.lineup = this.makeLineup(mod, d.settings);
         }
         if (a.settings && typeof a.settings === 'object') {
-          const before = JSON.stringify(this.lineupKey(d.settings));
+          const before = JSON.stringify(this.lineupKey(mod, d.settings));
           d.settings = mod.normalizeSettings({ ...d.settings, ...a.settings }) as Record<string, unknown>;
-          if (JSON.stringify(this.lineupKey(d.settings)) !== before) d.lineup = this.makeLineup(mod, d.settings);
+          if (JSON.stringify(this.lineupKey(mod, d.settings)) !== before) d.lineup = this.makeLineup(mod, d.settings);
         }
         if (typeof a.label === 'string') d.label = a.label.slice(0, 60);
         if (typeof a.practice === 'boolean') d.practice = a.practice;
@@ -553,8 +553,8 @@ export class Hub {
   }
 
   /** Settings that change how the lineup is built; when they change, regroup. */
-  private lineupKey(settings: Record<string, unknown>): unknown {
-    return settings.groupSize;
+  private lineupKey(mod: GameModule, settings: Record<string, unknown>): unknown {
+    return (mod.lineupKeys ?? ['groupSize']).map((k) => settings[k]);
   }
 
   private makeLineup(mod: GameModule, settings: Record<string, unknown>): Lineup {

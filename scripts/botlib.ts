@@ -1,17 +1,24 @@
 // Headless players that connect exactly like the browser client does. Used by the integration
 // tests and by `npm run bots` to fill a real (local or hosted) server for rehearsals.
+//
+// Game-specific play lives in scripts/bots/<game>.ts, registered in scripts/bots/index.ts.
 
 import { io, type Socket } from 'socket.io-client';
 import type { Ack, PlayerPayload } from '../shared/types.js';
-
-export type CartelStrategy = 'collude' | 'undercut' | 'random' | 'grim' | 'idle';
+import { GAME_BOTS } from './bots/index.js';
 
 export interface BotOptions {
   url: string;
   name: string;
   pin?: string;
-  strategy?: CartelStrategy;
-  /** milliseconds to wait before reacting to a new period (simulates thinking) */
+  /**
+   * Strategy name. Each game bot uses it if it recognises it, otherwise picks one of its own
+   * strategies from `index` (so 'mix' gives a spread of behaviours in every game).
+   */
+  strategy?: string;
+  /** Position of this bot in its batch; used to spread strategies. */
+  index?: number;
+  /** Max milliseconds to wait before acting (simulates thinking). 0 = act at once. */
   reactMs?: number;
 }
 
@@ -21,8 +28,11 @@ export class Bot {
   playerId: string | null = null;
   view: PlayerPayload | null = null;
   viewsReceived = 0;
-  private lastActedKey = '';
-  private punishUntil = 0;
+  /** Scratch space for game bots (keyed however they like). Reset when a new round starts. */
+  memory: Record<string, any> = {};
+  private memoryRound = '';
+  actionsSent = 0;
+  actionErrors: string[] = [];
 
   constructor(public opts: BotOptions) {}
 
@@ -36,7 +46,7 @@ export class Bot {
     socket.on('view', (v: PlayerPayload) => {
       this.view = v;
       this.viewsReceived++;
-      this.maybeAct();
+      this.onView(v);
     });
     socket.on('connect', () => {
       // like the browser: re-identify on every (re)connect
@@ -63,8 +73,18 @@ export class Bot {
     });
   }
 
-  action(action: unknown) {
-    return this.emit('action', { roundId: this.view?.round?.id, action });
+  /** Send a game action for the current round. Records errors for tests to inspect. */
+  async action(action: unknown): Promise<Ack> {
+    this.actionsSent++;
+    const res = await this.emit('action', { roundId: this.view?.round?.id, action });
+    if (!res.ok && res.error) this.actionErrors.push(res.error);
+    return res;
+  }
+
+  /** Run `fn` after a random think time (0..reactMs). */
+  later(fn: () => void) {
+    if (this.opts.reactMs) setTimeout(fn, Math.random() * this.opts.reactMs);
+    else fn();
   }
 
   disconnect() {
@@ -73,38 +93,27 @@ export class Bot {
     this.view = null;
   }
 
-  private maybeAct() {
-    const v = this.view;
-    const g = v?.game as any;
-    if (!v?.inRound || !g || g.type !== 'cartel' || g.status !== 'running') return;
-    const key = `${v.round!.id}:${g.period}`;
-    if (key === this.lastActedKey) return;
-    this.lastActedKey = key;
-    const width = this.chooseWidth(g);
-    if (width === null) return;
-    const send = () => void this.action({ type: 'quote', width });
-    if (this.opts.reactMs) setTimeout(send, Math.random() * this.opts.reactMs);
-    else send();
+  private onView(v: PlayerPayload) {
+    const g = v?.game as { type?: string } | null;
+    if (!v?.inRound || !g?.type || !v.round) return;
+    if (v.round.id !== this.memoryRound) {
+      this.memoryRound = v.round.id;
+      this.memory = {};
+    }
+    const handler = GAME_BOTS[g.type];
+    if (!handler) return;
+    try {
+      handler.onView(this, v, g);
+    } catch (e) {
+      this.actionErrors.push(`bot crashed: ${(e as Error).message}`);
+    }
   }
 
-  private chooseWidth(g: any): number | null {
-    const max: number = g.rules.maxWidth;
-    switch (this.opts.strategy ?? 'random') {
-      case 'idle':
-        return null;
-      case 'collude':
-        return Math.min(4, max);
-      case 'undercut':
-        return Math.min(3, max);
-      case 'grim': {
-        // collude at 4; after a period with zero fills, punish at 1 tick for 3 periods
-        const last = g.history.at(-1);
-        if (last && last.fills === 0 && last.width > 1) this.punishUntil = g.period + 3;
-        return g.period < this.punishUntil ? 1 : Math.min(4, max);
-      }
-      default:
-        return 1 + Math.floor(Math.random() * max);
-    }
+  /** The strategy this bot should use in a game that offers `options`. */
+  pick<T extends string>(options: readonly T[]): T {
+    const s = this.opts.strategy;
+    if (s && (options as readonly string[]).includes(s)) return s as T;
+    return options[(this.opts.index ?? 0) % options.length];
   }
 }
 
@@ -138,6 +147,26 @@ export class HostClient {
     return this.emit<T>('host', { cmd, args });
   }
 
+  disconnect() {
+    this.socket?.disconnect();
+  }
+}
+
+/** A read-only projector connection (to check what the room sees). */
+export class ScreenClient {
+  socket: Socket | null = null;
+  view: any = null;
+  constructor(public url: string) {}
+  async connect(): Promise<void> {
+    const socket = io(this.url, { transports: ['websocket'], forceNew: true });
+    this.socket = socket;
+    socket.on('view', (v) => (this.view = v));
+    await new Promise<void>((resolve, reject) => {
+      socket.once('connect', () => resolve());
+      socket.once('connect_error', reject);
+    });
+    socket.emit('hello', { role: 'screen' });
+  }
   disconnect() {
     this.socket?.disconnect();
   }

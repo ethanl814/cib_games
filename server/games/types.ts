@@ -26,6 +26,8 @@ export interface GameModule<S = any, Cfg = any> {
   normalizeSettings(raw: Record<string, unknown>): Cfg;
   /** Propose groups/tables for these players. */
   makeLineup(players: PlayerId[], settings: Cfg, pairCounts: PairCounts, rng: RngState): Lineup;
+  /** Settings keys that affect the lineup; changing one on the host dashboard regroups. Default ['groupSize']. */
+  lineupKeys?: string[];
   create(args: CreateArgs<Cfg>): S;
   /** Advance time. Return true if anything visible changed. */
   tick(state: S, now: number): boolean;

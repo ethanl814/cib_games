@@ -48,15 +48,23 @@ function cost(groups: PlayerId[][], counts: PairCounts): number {
  * Split players into groups of roughly `targetSize`, keeping pairs who have already played
  * together apart where possible. Random restarts plus a greedy swap pass: plenty for <= 60 players.
  */
-export function makeGroups(
-  players: PlayerId[],
-  targetSize: number,
-  counts: PairCounts,
-  rng: RngState,
-  tries = 300,
-): PlayerId[][] {
-  const sizes = groupSizes(players.length, targetSize);
-  if (sizes.length === 0) return [];
+export function makeGroups(players: PlayerId[], targetSize: number, counts: PairCounts, rng: RngState, tries = 300): PlayerId[][] {
+  return makeGroupsBySizes(players, groupSizes(players.length, targetSize), counts, rng, tries);
+}
+
+/** Sizes for tables that seat at most `seats` players each: as few tables as possible, filled evenly. */
+export function tableSizes(n: number, seats: number): number[] {
+  if (n <= 0) return [];
+  const k = Math.ceil(n / Math.max(1, seats));
+  const base = Math.floor(n / k);
+  const extra = n % k;
+  return Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/** Like makeGroups, but with explicit group sizes (must sum to players.length). */
+export function makeGroupsBySizes(players: PlayerId[], sizes: number[], counts: PairCounts, rng: RngState, tries = 300): PlayerId[][] {
+  if (sizes.length === 0 || players.length === 0) return [];
+  if (sizes.reduce((a, b) => a + b, 0) !== players.length) throw new Error('group sizes must add up to the number of players');
   let best: PlayerId[][] = [];
   let bestCost = Infinity;
   for (let t = 0; t < tries; t++) {

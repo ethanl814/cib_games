@@ -80,12 +80,13 @@ runs unit tests (game math, grouping, standings) and integration tests (a real s
 npm run build && npm run e2e
 ```
 
-runs a real-browser check (needs Playwright installed globally): 12 player browsers, a host and a projector join through the UI, play, reload mid-round, then the server is killed and restored from the browser backup. Screenshots land in `e2e-shots/`.
+runs the real-browser checks (needs Playwright installed globally), one scenario per game in `scripts/e2e/`: 12 player browsers (each its own profile, like separate laptops), a host and a projector join through the UI and play; the Spread Cartel scenario also reloads a player mid-round and kills the server, which comes back empty and is restored from the host's browser backup. `npm run e2e -- cartel --players 15 --scale 2` runs one scenario with 15 players and sharp screenshots. Screenshots land in `e2e-shots/<scenario>/`.
 
 ### How it's built
 
 - **TypeScript end to end.** `server/` is Node + Express + Socket.IO; `client/` is React + Vite; `shared/` holds the protocol types.
 - **Server-authoritative.** Browsers only send actions; each gets a view computed for its role (player / host / screen), so hidden information (rivals' quotes, the hidden market) never reaches a player's browser.
 - **One process, state in memory**, snapshotted to `data/state.json` every second (restored on boot), plus the host-browser backup for hosts that wipe disks.
-- **Every game is a plug-in**: `server/games/<id>/` implements the `GameModule` interface in `server/games/types.ts` (settings schema, presets, lineup, pure state transitions, per-role views), and `client/src/games/<id>/` provides `Player`, `Host` and `Screen` components. Register them in `server/games/registry.ts` and `client/src/games/registry.tsx`. The host dashboard builds each game's settings form from its schema automatically.
+- **Every game is a plug-in**: `server/games/<id>/` implements the `GameModule` interface in `server/games/types.ts` (settings schema, presets, lineup, pure state transitions, per-role views), and `client/src/games/<id>/` provides `Player`, `Host` and `Screen` components. Register them in `server/games/registry.ts` and `client/src/games/registry.tsx`. The host dashboard builds each game's settings form from its schema automatically. Each game also has a bot (`scripts/bots/<id>.ts`, registered in `scripts/bots/index.ts`) and a browser scenario (`scripts/e2e/<id>.mjs`).
+- **Bounded network work.** The player who acted gets their new view immediately; everyone else is updated by a broadcast at most every 100 ms, and only if their view changed. That keeps CPU flat on a free-tier host however fast people click.
 - Game state is plain JSON with a seeded RNG inside it, and all timing comes from deadlines checked on a tick, so a saved game resumes exactly.

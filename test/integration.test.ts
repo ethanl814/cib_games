@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer, type RunningServer } from '../server/app.js';
-import { Bot, type CartelStrategy, HostClient, sleep, waitFor } from '../scripts/botlib.js';
+import { Bot, HostClient, sleep, waitFor } from '../scripts/botlib.js';
 
 const KEY = 'test-key';
 let dataDir: string;
 let server: RunningServer;
 let host: HostClient;
 const bots: Bot[] = [];
-const strategies: CartelStrategy[] = ['collude', 'grim', 'undercut', 'random'];
+const strategies = ['collude', 'grim', 'undercut', 'random'];
 
 async function boot() {
   return startServer({ port: 0, hostKey: KEY, dataDir, clientDir: null, tickMs: 20, log: () => {} });
@@ -40,7 +40,7 @@ describe('platform + Spread Cartel over sockets', () => {
 
   it('lets 15 players join with name + PIN, and protects names', async () => {
     for (let i = 0; i < 15; i++) {
-      const b = new Bot({ url: server.url, name: `Player ${i + 1}`, pin: String(1000 + i), strategy: strategies[i % strategies.length] });
+      const b = new Bot({ url: server.url, name: `Player ${i + 1}`, pin: String(1000 + i), strategy: strategies[i % strategies.length], index: i });
       await b.connect();
       bots.push(b);
     }
@@ -89,7 +89,7 @@ describe('platform + Spread Cartel over sockets', () => {
     const res = await sender.action({ type: 'chat', text: 'hold 4 ticks?' });
     expect(res.ok).toBe(true);
     const groupIds = new Set((sender.view!.game as any).group.members.map((m: any) => m.id));
-    await sleep(100);
+    await sleep(400); // others catch up on the next throttled broadcast
     for (const b of bots) {
       const sees = JSON.stringify((b.view!.game as any).chat).includes('hold 4 ticks?');
       expect(sees).toBe(groupIds.has(b.playerId));
