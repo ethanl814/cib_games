@@ -2,20 +2,90 @@
 
 Competitive quant trading and research games for CIB education sessions.
 
-Players compete individually across several games on their own laptops. The host runs every game from a central dashboard (settings, start/stop, regrouping), and a projector view shows the market and the standings. Every player keeps one identity (name + PIN) across all games, so the night ends with a single overall ranking.
+Players compete individually on their own laptops. The host runs everything from a dashboard (settings, groups, start/pause/end), and a projector view shows the action and the standings. Each player keeps one identity (name + 4-digit PIN) across every game, so the night ends with one overall ranking.
 
-## Status
+| Game | Status | Docs |
+|---|---|---|
+| **Spread Cartel**: collude on wide spreads, catch cheaters, survive the regulator | ✅ playable | [docs/games/spread-cartel.md](docs/games/spread-cartel.md) |
+| **Throw**: the card game | planned | [docs/game-ideas.md](docs/game-ideas.md) |
+| **The Peg**: currency attack vs rotating central bank committees | planned | [docs/game-ideas.md](docs/game-ideas.md) |
 
-Design phase. No code yet.
+Plan for the first session: [docs/event-plan.md](docs/event-plan.md).
 
-- [`docs/game-ideas.md`](docs/game-ideas.md): the game catalog (v2), with the design rules every game has to meet
-- [`docs/event-plan.md`](docs/event-plan.md): which three games to build first, the run of show, scoring, build order and tech stack
+---
 
-## Planned layout
+## Put it online (free, ~10 minutes, once)
 
+The game runs on [Render](https://render.com)'s free tier. Players just open a web address; nobody installs anything.
+
+1. Go to **render.com** and sign up with your GitHub account (free).
+2. Click **New → Blueprint**, pick the **cib_games** repository, and click **Apply**. Render reads `render.yaml` and builds the app (2-3 minutes).
+3. When it says *Live*, you get an address like `https://cib-games-xxxx.onrender.com`. That's what players open.
+4. Your host password: in Render, open the **cib-games** service → **Environment** → copy `HOST_KEY` (you can change it to anything you like).
+5. Open `https://<your-address>/host` and enter the host key.
+
+**Free-tier facts that matter**
+
+- **It sleeps after 15 minutes with nobody connected** and takes about a minute to wake. Open the host page ~5 minutes before the session. While anyone is connected it stays awake.
+- **A restart wipes the server's memory** (also on every redeploy). The host dashboard keeps an automatic backup of the whole event in your browser every 10 seconds. If the server ever comes back empty, a banner offers **Restore backup**; one click and players reconnect by themselves. You can also download a backup file from *Backup & reset*.
+- **Don't push code changes during the event**: every push to the deployed branch redeploys (and restarts) the server.
+- Render deploys the repository's default branch. Change it under the service's **Settings → Build & Deploy → Branch** if needed.
+
+## Running the night
+
+| Page | Who | What |
+|---|---|---|
+| `/` | players | join with name + PIN, then play |
+| `/host` | you | players, set up rounds (preset, settings, groups), start/pause/end, standings, backups |
+| `/screen` | projector | join screen → live game → reveal → standings. Choose what it shows from the host bar |
+
+Typical flow for a game: **pick a preset** (Tutorial / Round 1 / Round 2 / Expert) → glance at the groups (they're shuffled to avoid repeat partners; *Reshuffle* or move people by hand) → optionally tweak any setting → **Start round** → when it ends, the projector shows the reveal → next round.
+
+- A player who closes their laptop or loses Wi-Fi is put back automatically when they return; from another device they log in with the same name + PIN. Forgotten PIN: host → player's `⋯` → *Reset PIN*.
+- Practice rounds never count. You can flip any finished round between *scored* and *practice* later.
+- Standings: each game converts total P&L into rank points (100 for first, 0 for last, ties share); the overall total adds the games (equal weights by default, adjustable). *Download CSV* for the record.
+- After a rehearsal, *Backup & reset → Reset event* clears everything.
+
+## Rehearse with bots
+
+Fill any server (local or the Render one) with fake players that join and play like real ones:
+
+```bash
+npm run bots -- --url https://your-address.onrender.com --n 12
 ```
-server/   game server (Node + Socket.IO), one module per game in server/games/
-client/   React app with three views: /play (players), /host (dashboard), /screen (projector)
-sim/      balance simulations used to set each game's default settings
-docs/     design docs
+
+They run until you press Ctrl-C. Strategies are mixed (always collude, grim trigger, undercut, random). Remove them afterwards with *Reset event*.
+
+## Development
+
+Needs Node 20+.
+
+```bash
+npm install
 ```
+
+```bash
+npm run dev
+```
+
+opens the client on http://localhost:5173 (host key `dev`) with the server on :3000, both reloading on change.
+
+```bash
+npm test
+```
+
+runs unit tests (game math, grouping, standings) and integration tests (a real server with 15 to 40 socket players: joining, name protection, chat privacy, dropped connections, pause/resume, restart recovery).
+
+```bash
+npm run build && npm run e2e
+```
+
+runs a real-browser check (needs Playwright installed globally): 12 player browsers, a host and a projector join through the UI, play, reload mid-round, then the server is killed and restored from the browser backup. Screenshots land in `e2e-shots/`.
+
+### How it's built
+
+- **TypeScript end to end.** `server/` is Node + Express + Socket.IO; `client/` is React + Vite; `shared/` holds the protocol types.
+- **Server-authoritative.** Browsers only send actions; each gets a view computed for its role (player / host / screen), so hidden information (rivals' quotes, the hidden market) never reaches a player's browser.
+- **One process, state in memory**, snapshotted to `data/state.json` every second (restored on boot), plus the host-browser backup for hosts that wipe disks.
+- **Every game is a plug-in**: `server/games/<id>/` implements the `GameModule` interface in `server/games/types.ts` (settings schema, presets, lineup, pure state transitions, per-role views), and `client/src/games/<id>/` provides `Player`, `Host` and `Screen` components. Register them in `server/games/registry.ts` and `client/src/games/registry.tsx`. The host dashboard builds each game's settings form from its schema automatically.
+- Game state is plain JSON with a seeded RNG inside it, and all timing comes from deadlines checked on a tick, so a saved game resumes exactly.

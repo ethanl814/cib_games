@@ -81,7 +81,7 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 - **Model (proposed):** hidden peg strength θ. Each round, speculators choose an attack size from 0 to 1. The peg breaks if total attack exceeds θ plus reserves spent. If it breaks, attackers earn the devaluation on their size; if it holds, they pay the carry cost, which rate hikes increase. The committee scores for survival minus the cost of rate hikes and reserves; early devaluation is a smaller, certain loss.
 - **Signals:** each speculator sees θ plus noise, with noise levels that differ by player (host setting).
 - **Episode length:** 3–4 rounds per episode. The peg can break in any round and reserves run down, which makes it dynamic and watchable.
-- **Talking:** coordination is the point, so in-room talk between speculators is allowed. The committee huddles away from the room.
+- **Talking:** coordination is the point, so in-room talk is encouraged. The committee huddles away from the room.
 - **Committee input:** any member can submit; the decision locks for that round.
 
 **Spread Cartel**
@@ -99,17 +99,27 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 5. **Balance simulations** for each game before freezing the presets.
 6. **Dress rehearsal** with bots and a few club members.
 
-## Tech stack (proposal)
+## Tech stack
 
-- **TypeScript end to end:** Node server with Socket.IO (WebSockets with automatic reconnect), React + Vite client with three views: `/host`, `/play`, `/screen`.
+- **TypeScript end to end:** Node server with Socket.IO (WebSockets with automatic reconnect), React + Vite client with three views: `/` (players), `/host`, `/screen`.
 - **Server-authoritative:** clients only send actions. Hidden information (cards, signals, θ) never leaves the server except in the owner's own view, so nobody can read it from browser dev tools. With this crowd, someone will try.
 - **State in memory, snapshotted to disk** every few seconds, so a server crash mid-game can resume where it stopped.
-- **One deployable on a cloud host** (Render, Fly.io or Railway). Campus Wi-Fi often blocks laptops from reaching each other, so a server on the host's laptop may be unreachable.
+- **One deployable on a cloud host** (Render's free tier, chosen). Campus Wi-Fi often blocks laptops from reaching each other, so a server on the host's laptop may be unreachable.
 - **Host access** is protected by a secret key set in an environment variable.
 
-## Open questions
+## Decisions so far
 
-1. When is the session, and how long is it? If it's under ~2 weeks away, Throw's order book is the critical path.
-2. Hosting: does the club have an account somewhere, or should we pick one? Free tiers sleep when idle, which is fine if we wake the server before the event.
-3. In-room talking during Cartel and The Peg: allowed?
-4. Should the three games count equally in the final standings?
+- **Session:** about a week away (early December 2026). Build order: platform + Spread Cartel first (done), then Throw, then The Peg.
+- **Hosting:** Render free tier (see the README for setup). Free hosting wipes the disk on restart, so the host dashboard keeps a rolling backup of the event in the host's browser and offers a one-click restore.
+- **In-room talking:** allowed and encouraged in every game. Spread Cartel also has an in-game group chat for groups spread across the room.
+- **Final standings:** the three games count equally (weights are adjustable on the host dashboard if we change our minds).
+
+## Status
+
+| Piece | State |
+|---|---|
+| Platform: join with PIN, host dashboard, projector, groups that avoid repeat partners, rank-point standings, autosave + browser backup, bots | ✅ built and tested |
+| Spread Cartel | ✅ playable, 4 presets ([rules and host guide](games/spread-cartel.md)) |
+| Throw | next |
+| The Peg | after Throw |
+| Dress rehearsal on the hosted URL with bots + a few members | before the session |

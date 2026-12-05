@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PlayerPayload } from '../../../shared/types';
+import { ConnDot, ConnectionBanner, StandingsTable } from '../components/common';
+import { GAME_UI } from '../games/registry';
+import { useConnection } from '../net';
+
+const TOKEN_KEY = 'cib_token';
+const NAME_KEY = 'cib_name';
+
+export function PlayerApp() {
+  const tokenRef = useRef<string | null>(localStorage.getItem(TOKEN_KEY));
+  const conn = useConnection<PlayerPayload>(() => ({ role: 'player', token: tokenRef.current ?? undefined }));
+  const v = conn.view;
+
+  const expired = conn.helloResult && !conn.helloResult.ok && tokenRef.current !== null && conn.helloResult.error?.includes('expired');
+
+  // If the server restarted and the host restores the game from a backup, our saved token becomes
+  // valid again: keep quietly retrying so players pop back in without doing anything.
+  const waitingForRestore = !!(v && !v.me && tokenRef.current);
+  useEffect(() => {
+    if (!waitingForRestore) return;
+    const t = setInterval(conn.sendHello, 3000);
+    return () => clearInterval(t);
+  }, [waitingForRestore, conn.sendHello]);
+
+  async function logout() {
+    if (!window.confirm('Switch player on this laptop? You can rejoin any time with your name and PIN.')) return;
+    await conn.emit('logout');
+    localStorage.removeItem(TOKEN_KEY);
+    tokenRef.current = null;
+  }
+
+  const ui = v?.round ? GAME_UI[v.round.gameId] : undefined;
+
+  return (
+    <>
+      <div className="topbar">
+        <div className="brand">
+          CIB <span>Games</span>
+        </div>
+        <div className="spacer" />
+        {v?.me && (
+          <span>
+            <b>{v.me.name}</b>{' '}
+            <button className="small" onClick={logout}>
+              switch
+            </button>
+          </span>
+        )}
+        <ConnDot status={conn.status} />
+      </div>
+      <ConnectionBanner status={conn.status} />
+      <div className="page">
+        {!v ? (
+          <p className="muted">Connecting…</p>
+        ) : !v.me ? (
+          <JoinForm
+            notice={expired ? 'The server restarted. Hang on a moment while the host restores the game (this page reconnects by itself), or rejoin with your same name and PIN.' : null}
+            onJoin={async (name, pin) => {
+              const res = await conn.emit<{ token: string }>('join', { name, pin });
+              if (res.ok && res.data) {
+                localStorage.setItem(TOKEN_KEY, res.data.token);
+                localStorage.setItem(NAME_KEY, name);
+                tokenRef.current = res.data.token;
+              }
+              return res.ok ? null : res.error ?? 'Could not join.';
+            }}
+          />
+        ) : v.inRound && v.game && ui && v.round ? (
+          <ui.Player g={v.game} emit={conn.emit} roundId={v.round.id} label={v.round.label} practice={v.round.practice} />
+        ) : (
+          <Lobby v={v} />
+        )}
+      </div>
+    </>
+  );
+}
+
+function JoinForm({ onJoin, notice }: { onJoin: (name: string, pin: string) => Promise<string | null>; notice: string | null }) {
+  const [name, setName] = useState(localStorage.getItem(NAME_KEY) ?? '');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="join panel">
+      <h1>Join the game</h1>
+      <p className="muted">Use the same name and PIN all night. If your laptop dies, log in again from any device with them.</p>
+      {notice && <div className="banner info">{notice}</div>}
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(await onJoin(name, pin));
+          setBusy(false);
+        }}
+      >
+        <label>
+          <div className="muted small">Name (as you want it on the leaderboard)</div>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoFocus placeholder="e.g. Alex K" />
+        </label>
+        <label>
+          <div className="muted small">4-digit PIN (pick one and remember it)</div>
+          <input className="pin" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="••••" />
+        </label>
+        <div className="error">{error}</div>
+        <button className="primary" disabled={busy || name.trim().length < 2 || pin.length !== 4}>
+          {busy ? 'Joining…' : 'Join'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Lobby({ v }: { v: PlayerPayload }) {
+  const live = v.round && (v.round.status === 'running' || v.round.status === 'paused');
+  const myRow = v.standings.rows.find((r) => r.playerId === v.me?.id);
+  return (
+    <div className="stack" style={{ maxWidth: 900, margin: '0 auto' }}>
+      <div className="panel">
+        <h1>You&apos;re in, {v.me?.name}.</h1>
+        {v.me?.sittingOut ? (
+          <p className="warn">The host has you sitting out for now.</p>
+        ) : live ? (
+          <p>A round of {v.round!.gameName} is running without you. You&apos;ll be in the next one: keep this tab open.</p>
+        ) : v.round?.status === 'aborted' ? (
+          <p className="muted">The last round was cancelled. Waiting for the host…</p>
+        ) : (
+          <p className="muted">Waiting for the host to start the next round. Keep this tab open; it updates by itself.</p>
+        )}
+        {myRow && v.standings.games.length > 0 && (
+          <p>
+            Overall: <b>#{myRow.rank}</b> of {v.standings.rows.length} with <b className="num">{myRow.total.toFixed(1)}</b> points.
+          </p>
+        )}
+      </div>
+      <div className="panel">
+        <h2>Standings</h2>
+        <StandingsTable standings={v.standings} meId={v.me?.id} />
+      </div>
+    </div>
+  );
+}

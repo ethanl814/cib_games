@@ -1,0 +1,19 @@
+# One-click deploy on Render's free tier: https://render.com  ->  New -> Blueprint -> pick this repo.
+# The game keeps everything in memory on ONE server instance, so do not scale this above 1.
+services:
+  - type: web
+    name: cib-games
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Password for the /host dashboard. Render generates a random one; see it under
+      # Dashboard -> cib-games -> Environment. You can replace it with your own.
+      - key: HOST_KEY
+        generateValue: true
