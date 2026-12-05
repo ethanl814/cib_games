@@ -18,15 +18,17 @@ export interface TestEnv {
 
 export async function startTestEnv(opts: { tickMs?: number; broadcastMs?: number } = {}): Promise<TestEnv> {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'cib-test-'));
-  const boot = () => startServer({ port: 0, hostKey: TEST_KEY, dataDir, clientDir: null, tickMs: opts.tickMs ?? 20, broadcastMs: opts.broadcastMs, log: () => {} });
+  const boot = (port = 0) => startServer({ port, hostKey: TEST_KEY, dataDir, clientDir: null, tickMs: opts.tickMs ?? 20, broadcastMs: opts.broadcastMs, log: () => {} });
   const env: TestEnv = {
     server: await boot(),
     dataDir,
     host: null as unknown as HostClient,
+    /** Same port, like a real host restarting: clients' automatic reconnection finds it again. */
     async restart() {
       env.host.disconnect();
+      const port = env.server.port;
       await env.server.close();
-      env.server = await boot();
+      env.server = await boot(port);
       env.host = new HostClient(env.server.url, TEST_KEY);
       const r = await env.host.connect();
       if (!r.ok) throw new Error('host reconnect failed');

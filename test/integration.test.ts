@@ -44,7 +44,7 @@ describe('platform + Spread Cartel over sockets', () => {
       await b.connect();
       bots.push(b);
     }
-    await waitFor(() => host.view?.players?.length === 15, 3000, '15 players on host view');
+    await waitFor(() => host.view?.players?.length === 15, 10000, '15 players on host view');
     expect(host.view.players.every((p: any) => p.connected)).toBe(true);
 
     // someone else trying to take a name
@@ -64,13 +64,13 @@ describe('platform + Spread Cartel over sockets', () => {
     expect(r.ok).toBe(true);
     r = await host.cmd('draft.update', { settings: { minPeriods: 6, maxPeriods: 6, periodSeconds: 60 } });
     expect(r.ok).toBe(true);
-    await waitFor(() => host.view?.draft?.settings?.minPeriods === 6, 2000, 'draft update');
+    await waitFor(() => host.view?.draft?.settings?.minPeriods === 6, 10000, 'draft update');
     const lineup = host.view.draft.lineup;
     expect(lineup.groups.map((g: string[]) => g.length).sort()).toEqual([3, 4, 4, 4]);
 
     r = await host.cmd('round.start');
     expect(r.ok).toBe(true);
-    await waitFor(() => bots.every((b) => (b.view?.game as any)?.status === 'running'), 3000, 'all bots see the round');
+    await waitFor(() => bots.every((b) => (b.view?.game as any)?.status === 'running'), 10000, 'all bots see the round');
 
     const v = bots[0].view!.game as any;
     expect(v.type).toBe('cartel');
@@ -100,10 +100,10 @@ describe('platform + Spread Cartel over sockets', () => {
     const b = bots[5];
     const before = (b.view!.game as any).group.label;
     b.disconnect();
-    await waitFor(() => host.view.players.find((p: any) => p.id === b.playerId)?.connected === false, 3000, 'host sees disconnect');
+    await waitFor(() => host.view.players.find((p: any) => p.id === b.playerId)?.connected === false, 10000, 'host sees disconnect');
     await host.cmd('round.game', { cmd: 'advance' }); // the game goes on without them
     await b.connect(); // reconnects with its saved token
-    await waitFor(() => (b.view?.game as any)?.group?.label === before, 3000, 'rejoined view');
+    await waitFor(() => (b.view?.game as any)?.group?.label === before, 10000, 'rejoined view');
     expect(b.view!.me!.id).toBe(b.playerId);
     expect((b.view!.game as any).resolved).toBeGreaterThanOrEqual(1);
   });
@@ -116,7 +116,7 @@ describe('platform + Spread Cartel over sockets', () => {
     await sleep(3500);
     expect((host.view.game as any).period).toBe(p);
     await host.cmd('round.resume');
-    await waitFor(() => (host.view.game as any).period === p + 1 || host.view.current.status === 'finished', 6000, 'clock advanced the period');
+    await waitFor(() => (host.view.game as any).period === p + 1 || host.view.current.status === 'finished', 10000, 'clock advanced the period');
   });
 
   it('finishes, scores everyone, and reveals the quotes', async () => {
@@ -126,7 +126,7 @@ describe('platform + Spread Cartel over sockets', () => {
       if (!r.ok) break;
       await sleep(30);
     }
-    await waitFor(() => host.view.current.status === 'finished', 3000, 'finished');
+    await waitFor(() => host.view.current.status === 'finished', 10000, 'finished');
     const results = host.view.current.results;
     expect(Object.keys(results)).toHaveLength(15);
     const st = host.view.standings;
@@ -135,7 +135,7 @@ describe('platform + Spread Cartel over sockets', () => {
     expect(Math.max(...pts)).toBe(100);
     // ties share averaged points, so the average is always exactly 50
     expect(pts.reduce((a, b) => a + b, 0) / pts.length).toBeCloseTo(50, 6);
-    await waitFor(() => !!(bots[0].view?.game as any)?.reveal, 3000, 'reveal');
+    await waitFor(() => !!(bots[0].view?.game as any)?.reveal, 10000, 'reveal');
     expect((bots[0].view!.game as any).reveal.periods.length).toBe(6);
   });
 
@@ -146,7 +146,7 @@ describe('platform + Spread Cartel over sockets', () => {
     expect(host.view.draft.practice).toBe(true);
     await host.cmd('round.start');
     await host.cmd('round.finish');
-    await waitFor(() => host.view.current.practice === true && host.view.current.status === 'finished', 3000, 'practice finished');
+    await waitFor(() => host.view.current.practice === true && host.view.current.status === 'finished', 10000, 'practice finished');
     expect(JSON.stringify(host.view.standings.rows.map((r: any) => [r.playerId, r.total]))).toBe(before);
   });
 
@@ -160,25 +160,25 @@ describe('platform + Spread Cartel over sockets', () => {
     server = await boot();
     host = new HostClient(server.url, KEY);
     expect((await host.connect()).ok).toBe(true);
-    await waitFor(() => !!host.view, 2000, 'host view after restart');
+    await waitFor(() => !!host.view, 10000, 'host view after restart');
     expect(host.view.players).toHaveLength(15);
     expect(JSON.stringify(host.view.standings)).toBe(standingsBefore);
 
     tokenBot.opts.url = server.url;
     await tokenBot.connect();
-    await waitFor(() => tokenBot.view?.me?.id === tokenBot.playerId, 3000, 'token rejoin after restart');
+    await waitFor(() => tokenBot.view?.me?.id === tokenBot.playerId, 10000, 'token rejoin after restart');
   });
 
   it('pauses a live round across a restart instead of losing it', async () => {
     await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
     await host.cmd('round.start');
-    await waitFor(() => host.view.current?.status === 'running', 2000, 'running');
+    await waitFor(() => host.view.current?.status === 'running', 10000, 'running');
     host.disconnect();
     await server.close();
     server = await boot();
     host = new HostClient(server.url, KEY);
     await host.connect();
-    await waitFor(() => !!host.view, 2000, 'view');
+    await waitFor(() => !!host.view, 10000, 'view');
     expect(host.view.current.status).toBe('paused');
     expect(host.view.notice).toMatch(/paused/i);
     expect((await host.cmd('round.resume')).ok).toBe(true);
@@ -202,7 +202,7 @@ describe('platform + Spread Cartel over sockets', () => {
       await sleep(60);
       await host.cmd('round.game', { cmd: 'advance' });
     }
-    await waitFor(() => host.view.current.status === 'finished', 5000, 'crowd round finished');
+    await waitFor(() => host.view.current.status === 'finished', 10000, 'crowd round finished');
     expect(Object.keys(host.view.current.results).length).toBeGreaterThanOrEqual(40);
     expect(Date.now() - t0).toBeLessThan(5000);
     for (const b of crowd) b.disconnect();

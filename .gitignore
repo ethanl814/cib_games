@@ -5,3 +5,4 @@ test-results/
 *.log
 .DS_Store
 e2e-shots/
+.claude/worktrees/
