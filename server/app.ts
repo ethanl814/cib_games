@@ -60,7 +60,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     app.use(express.static(clientDir, { index: false, maxAge: 0 }));
     const sendIndex = (_req: express.Request, res: express.Response) => {
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(clientDir, 'index.html'));
+      // root + relative path: works even when the install path contains a dot-folder
+      res.sendFile('index.html', { root: clientDir });
     };
     app.get(['/', '/host', '/screen', '/play'], sendIndex);
   } else {
