@@ -639,3 +639,178 @@ body[data-page='screen'] {
 .sparkline {
   display: block;
 }
+
+/* ---------- peg */
+.peg-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.peg-role-pill {
+  margin-left: 10px;
+  color: var(--warn);
+  border-color: #92400e;
+  vertical-align: middle;
+}
+.peg-phase {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.peg-phase-policy {
+  color: var(--accent-2);
+}
+.peg-phase-attack {
+  color: var(--bad);
+}
+.peg-phase-result,
+.peg-phase-reveal {
+  color: var(--warn);
+}
+.peg-phase-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 28px;
+  border-radius: 14px;
+  border: 2px solid currentColor;
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.peg-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .peg-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.peg-signal,
+.peg-committee {
+  border-width: 2px;
+}
+.peg-signal {
+  border-color: #1e40af;
+}
+.peg-committee {
+  border-color: #92400e;
+  background: #1a1408;
+}
+.peg-signal-value {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.peg-attack-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.peg-attack-buttons button {
+  padding: 10px 4px;
+  border-width: 2px;
+}
+.peg-attack-buttons button.sel {
+  border-color: #f87171;
+  background: #3b1111;
+  box-shadow: 0 0 0 2px #f8717155;
+}
+.peg-attack-size {
+  font-family: var(--mono);
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+.peg-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.peg-screen-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.peg-screen-tiles .value {
+  font-size: 2.6rem;
+}
+.peg-statement {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+.peg-statement.issued {
+  border: 1px solid #1d4ed8;
+  background: #0b1a3a;
+  color: #bfdbfe;
+  font-weight: 600;
+}
+.peg-statement.big {
+  font-size: 1.4rem;
+  padding: 12px 18px;
+}
+.peg-banner {
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid;
+}
+.peg-banner.big {
+  font-size: 2rem;
+  padding: 14px 18px;
+}
+.peg-banner.holding,
+.peg-banner.held {
+  color: #6ee7b7;
+  border-color: #047857;
+  background: #052e22;
+}
+.peg-banner.broken {
+  color: #fecaca;
+  border-color: #dc2626;
+  background: #3b0a0a;
+}
+.peg-banner.devalued {
+  color: #fde68a;
+  border-color: #d97706;
+  background: #2a1d07;
+}
+.peg-rate {
+  font-size: 1.8rem;
+  font-weight: 800;
+  min-width: 70px;
+  text-align: center;
+}
+.peg-edits {
+  max-height: 110px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  color: var(--muted);
+}
+.peg-edits b {
+  color: var(--text);
+}
+.peg-reveal-theta {
+  font-size: 4rem;
+  font-weight: 800;
+  color: #fbbf24;
+  line-height: 1.1;
+}
+.peg-howto li {
+  margin: 6px 0;
+}
+.peg-bars,
+.peg-strip {
+  display: block;
+  max-width: 100%;
+}
