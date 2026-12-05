@@ -132,7 +132,11 @@ describe('platform + Spread Cartel over sockets', () => {
     const st = host.view.standings;
     expect(st.games.map((g: any) => g.gameId)).toEqual(['cartel']);
     const pts: number[] = st.rows.map((row: any) => row.perGame.cartel.rankPoints);
-    expect(Math.max(...pts)).toBe(100);
+    // Every group faces the same market draws, so players in different groups can tie exactly,
+    // even for first place (tied players share averaged points). So: top > 50, and the top
+    // row's points match its rank and tie count.
+    const top = st.rows.filter((r: any) => r.perGame.cartel.rank === 1).length;
+    expect(Math.max(...pts)).toBeCloseTo((100 * (15 - (1 + top) / 2)) / 14, 6);
     // ties share averaged points, so the average is always exactly 50
     expect(pts.reduce((a, b) => a + b, 0) / pts.length).toBeCloseTo(50, 6);
     await waitFor(() => !!(bots[0].view?.game as any)?.reveal, 10000, 'reveal');
