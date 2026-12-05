@@ -38,7 +38,7 @@ export function PegHost({ g, cmd, connected }: { g: PegHostView; cmd: HostCmd; c
         {live && (
           <>
             <button onClick={() => cmd('round.game', { cmd: 'advance' })} title="End the current phase now">
-              End phase now ⏭
+              Next phase now ⏭
             </button>
             <span className="row" style={{ gap: 6 }}>
               <select value={phase} onChange={(e) => setPhase(e.target.value)}>

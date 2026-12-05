@@ -86,14 +86,14 @@ export async function run(ctx) {
   await specs[3].locator('.peg-attack-buttons button').nth(3).locator('xpath=self::*[contains(@class,"sel")]').waitFor();
 
   step('host ends the attack window; round 2; then the episode reveal');
-  await host.getByRole('button', { name: /End phase now/ }).click(); // resolve round 1
+  await host.getByRole('button', { name: /Next phase now/ }).click(); // resolve round 1
   await screen.locator('.peg-bars text', { hasText: '%' }).first().waitFor();
   await host.waitForTimeout(300);
-  await host.getByRole('button', { name: /End phase now/ }).click(); // result -> round 2 policy (or reveal if broken)
+  await host.getByRole('button', { name: /Next phase now/ }).click(); // result -> round 2 policy (or reveal if broken)
   await host.waitForTimeout(300);
   for (let i = 0; i < 6; i++) {
     if ((await screen.getByText('The true strength was').count()) > 0) break;
-    await host.getByRole('button', { name: /End phase now/ }).click();
+    await host.getByRole('button', { name: /Next phase now/ }).click();
     await host.waitForTimeout(400);
   }
   await screen.getByText('The true strength was').waitFor();
@@ -105,7 +105,7 @@ export async function run(ctx) {
   await shot(specs[0], 'speculator-2-reveal');
 
   step('episode 2 with a new committee, then final points');
-  await host.getByRole('button', { name: /End phase now/ }).click(); // reveal -> episode 2
+  await host.getByRole('button', { name: /Next phase now/ }).click(); // reveal -> episode 2
   await Promise.all(players.map((p) => p.getByText('Episode 2/2').waitFor()));
   const committee2 = [];
   for (const p of players) if ((await committeeConsole(p).count()) > 0) committee2.push(p);
@@ -114,7 +114,7 @@ export async function run(ctx) {
   await shot(host, 'host-2-live');
   for (let i = 0; i < 12; i++) {
     if ((await screen.getByText('Final points').count()) > 0) break;
-    await host.getByRole('button', { name: /End phase now/ }).click();
+    await host.getByRole('button', { name: /Next phase now/ }).click();
     await host.waitForTimeout(350);
   }
   await screen.getByText('Final points').first().waitFor();

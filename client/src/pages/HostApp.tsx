@@ -186,7 +186,7 @@ export function HostApp() {
             {live ? <LiveRound v={v} r={live} cmd={cmd} connected={connected} /> : <NewRound v={v} cmd={cmd} />}
             {!live && v.current?.status === 'finished' && v.game != null && GAME_UI[v.current.gameId] && (
               <details className="panel">
-                <summary>Last round in detail: {v.current.label}</summary>
+                <summary>Last round in detail: {v.current.gameName}: {v.current.label}</summary>
                 <div style={{ marginTop: 10 }}>{(() => {
                   const UI = GAME_UI[v.current!.gameId].Host;
                   return <UI g={v.game} cmd={cmd} connected={connected} />;

@@ -19,12 +19,16 @@ export function RunOfShow({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
   const doneCount = steps.filter((s) => s.done).length;
   const minutesLeft = steps.filter((s) => !s.done).reduce((a, s) => a + s.minutes, 0);
 
+  const liveStep = steps.find((s) => s.isLive);
+  // Re-mount when a round starts or ends: open between rounds, folded to one line during a round
+  // so the live controls sit near the top.
   return (
-    <details className="panel ros" open>
+    <details className="panel ros" key={live ? 'live' : 'idle'} open={!live}>
       <summary>
         <b>Tonight&apos;s plan</b>{' '}
         <span className="muted small">
           {doneCount}/{steps.length} done · about {minutesLeft} min to go
+          {live && ` · live: ${liveStep ? liveStep.title : `${live.gameName}: ${live.label}`}`}
         </span>
       </summary>
       <ol className="ros-list">

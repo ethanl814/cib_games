@@ -50,7 +50,7 @@ It tests higher-order beliefs (what do the others' signals say, and what do they
 
 **Host controls during the round:**
 - pause/resume
-- *End phase now* (ends policy, attack, result or reveal immediately)
+- *Next phase now* (ends policy, attack, result or reveal immediately)
 - change any phase's length on the fly
 - end early (completed episodes count) or abort
 

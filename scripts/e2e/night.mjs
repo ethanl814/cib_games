@@ -1,0 +1,86 @@
+// The whole night through the host's run-of-show panel, in real browsers: 15 players join, the
+// host sets up every step with one click, starts it, fast-forwards it with the game's "now ⏭"
+// button, and shows standings between games. Checks the projector follows each round and that
+// the final standings combine all three games.
+
+const GAME_TITLES = { cartel: 'Spread Cartel', throw: 'Throw', peg: 'The Peg' };
+
+export async function run(ctx) {
+  const { step, shot } = ctx;
+  const N = ctx.players;
+
+  const screen = await ctx.openScreen();
+  const players = await ctx.joinPlayers(N);
+  const host = await ctx.openHost();
+  await host.getByText(`${N} online / ${N}`).waitFor();
+  await host.getByText("Tonight's plan").or(host.getByText('Tonight’s plan')).first().waitFor();
+  await shot(host, 'host-0-plan');
+
+  const steps = host.locator('.ros-step');
+  const total = await steps.count();
+  if (total < 9) throw new Error(`expected the 9-step run of show, saw ${total}`);
+
+  let lastGame = null;
+  for (let i = 0; i < total; i++) {
+    const row = steps.nth(i);
+    const title = (await row.locator('b').first().innerText()).trim();
+    const gameName = title.split(' · ')[0];
+    if (!(await row.evaluate((el) => el.classList.contains('next')))) throw new Error(`step ${i + 1} (${title}) should be marked next`);
+    step(`step ${i + 1}/${total}: ${title}`);
+
+    // between games: standings on the projector
+    if (lastGame && lastGame !== gameName) {
+      await host.getByRole('button', { name: 'Standings', exact: true }).click();
+      await screen.getByText('Standings').first().waitFor();
+      await shot(screen, `screen-standings-after-${lastGame.replace(/\W+/g, '-').toLowerCase()}`, false);
+    }
+
+    await row.getByRole('button', { name: 'Set up' }).click();
+    await host.getByRole('button', { name: /Start round/ }).click();
+    await host.getByRole('button', { name: /Pause/ }).waitFor();
+
+    // the projector switched back to the game by itself
+    await screen.getByText(gameName).first().waitFor({ timeout: 10_000 });
+    // a few players act through their own UI, the rest play defaults
+    if (gameName === GAME_TITLES.cartel) {
+      await Promise.all(players.slice(0, 5).map((p, k) => p.locator('.width-buttons button').nth(2 + (k % 3)).click()));
+    } else if (gameName === GAME_TITLES.peg) {
+      await players[0].getByText(GAME_TITLES.peg).first().waitFor();
+    } else {
+      await players[0].getByText('Throw').first().waitFor();
+    }
+    if (i === 0) {
+      await shot(players[0], 'player-cartel');
+      await shot(host, 'host-1-live-cartel');
+    }
+
+    // fast-forward until the round ends
+    for (let k = 0; k < 400; k++) {
+      const skip = host.getByRole('button', { name: /now ⏭/ });
+      if ((await host.getByRole('button', { name: /Pause|Resume/ }).count()) === 0) break;
+      if (await skip.count()) await skip.first().click().catch(() => {});
+      await host.waitForTimeout(90);
+    }
+    if ((await host.getByRole('button', { name: /Pause|Resume/ }).count()) > 0) throw new Error(`${title} did not finish`);
+    if (await row.evaluate((el) => !el.classList.contains('done'))) {
+      await host.waitForTimeout(300);
+      if (await row.evaluate((el) => !el.classList.contains('done'))) throw new Error(`${title} not ticked off`);
+    }
+    if (title.includes('Throw') && title.includes('Block 2')) await shot(screen, 'screen-throw-reveal', false);
+    if (title.includes('Peg') && !title.includes('Tutorial')) await shot(screen, 'screen-peg-final', false);
+    lastGame = gameName;
+  }
+
+  step('final standings');
+  await host.getByRole('button', { name: 'Standings', exact: true }).click();
+  await screen.getByText('Standings').first().waitFor();
+  for (const name of Object.values(GAME_TITLES)) {
+    await screen.getByRole('columnheader', { name: new RegExp(name) }).first().waitFor();
+    await host.getByRole('columnheader', { name: new RegExp(name) }).first().waitFor();
+  }
+  const plan = await host.locator('.ros summary').innerText();
+  if (!plan.includes(`${total}/${total} done`)) throw new Error(`run of show not complete: ${plan}`);
+  await shot(screen, 'screen-final-standings', false);
+  await shot(host, 'host-2-end-of-night');
+  await shot(players[3], 'player-end-of-night');
+}
