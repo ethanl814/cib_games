@@ -96,4 +96,43 @@ describe('chaos: drops, reconnects and a restart while 15 players play', () => {
     const st = host().view.standings;
     expect(st.rows).toHaveLength(15);
   });
+
+  for (const [gameId, presetId, fast] of [
+    ['throw', 'block2', { hands: 2 }],
+    ['peg', 'standard', { roundsPerEpisode: 2 }],
+  ] as const) {
+    it(`${gameId} survives the same treatment`, async () => {
+      const host = () => env.host;
+      await reconnectAll();
+      expect((await host().cmd('draft.new', { gameId, presetId })).ok).toBe(true);
+      await host().cmd('draft.update', { settings: fast });
+      expect((await host().cmd('round.start')).ok).toBe(true);
+
+      let stop = startChaos();
+      for (let i = 0; i < 5; i++) {
+        await sleep(200);
+        expect((await host().cmd('round.game', { cmd: 'advance' })).ok).toBe(true);
+      }
+      await stop();
+      await env.restart();
+      expect(host().view.current.status).toBe('paused');
+      await reconnectAll();
+      expect((await host().cmd('round.resume')).ok).toBe(true);
+
+      stop = startChaos();
+      for (let i = 0; i < 400 && host().view.current.status !== 'finished'; i++) {
+        await sleep(120);
+        const r = await host().cmd('round.game', { cmd: 'advance' });
+        if (!r.ok) break;
+      }
+      await stop();
+      await reconnectAll();
+      expect(host().view.current.status).toBe('finished');
+      const results = host().view.current.results as Record<string, { pnl: number }>;
+      expect(Object.keys(results).sort()).toEqual(bots.map((b) => b.playerId).sort());
+      await sleep(300);
+      for (const b of bots) expect((b.view!.game as any).status).toBe('finished');
+      expect(bots.flatMap((b) => b.actionErrors.filter((e) => e.startsWith('bot crashed')))).toEqual([]);
+    });
+  }
 });

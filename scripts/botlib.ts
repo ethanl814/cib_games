@@ -134,6 +134,8 @@ export class HostClient {
       socket.once('connect', () => resolve());
       socket.once('connect_error', reject);
     });
+    // like the browser: identify again after any automatic reconnect
+    socket.io.on('reconnect', () => void this.emit('hello', { role: 'host', key: this.key }));
     return this.emit('hello', { role: 'host', key: this.key });
   }
 
@@ -161,11 +163,12 @@ export class ScreenClient {
     const socket = io(this.url, { transports: ['websocket'], forceNew: true });
     this.socket = socket;
     socket.on('view', (v) => (this.view = v));
+    // like the browser: identify again on every (re)connect
+    socket.on('connect', () => socket.emit('hello', { role: 'screen' }));
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', () => resolve());
       socket.once('connect_error', reject);
     });
-    socket.emit('hello', { role: 'screen' });
   }
   disconnect() {
     this.socket?.disconnect();
