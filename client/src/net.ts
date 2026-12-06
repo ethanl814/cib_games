@@ -70,6 +70,11 @@ export function useConnection<V extends { serverNow: number }>(getHello: () => H
     });
     const resync = setInterval(() => void pingSync(s, 3), 20_000);
     s.on('disconnect', () => setStatus('offline'));
+    // after a redeploy the server's build changes: reload once to get the new page
+    s.on('build', (id: string) => {
+      const mine = document.querySelector<HTMLMetaElement>('meta[name="cib-build"]')?.content;
+      if (mine && id && id !== 'dev' && mine !== id) window.location.reload();
+    });
     s.io.on('reconnect_attempt', () => setStatus('connecting'));
     s.on('view', (v: V) => {
       roughSync(v.serverNow);

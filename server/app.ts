@@ -1,4 +1,5 @@
 import express from 'express';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { writeFile, rename } from 'node:fs/promises';
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
@@ -56,13 +57,18 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     res.json({ ok: true, uptime: Math.round(process.uptime()), players: hub.activePlayers().length });
   });
   const clientDir = opts.clientDir;
+  // The page is stamped with a build id (a hash of the built index.html, which names the hashed
+  // assets). Every connection is told the server's id; a tab from an older deploy reloads itself.
+  let buildId = 'dev';
   if (clientDir && existsSync(path.join(clientDir, 'index.html'))) {
+    const rawIndex = readFileSync(path.join(clientDir, 'index.html'), 'utf8');
+    buildId = createHash('sha1').update(rawIndex).digest('hex').slice(0, 12);
+    const stampedIndex = rawIndex.replace('</head>', `  <meta name="cib-build" content="${buildId}" />\n  </head>`);
     app.use('/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '30d' }));
     app.use(express.static(clientDir, { index: false, maxAge: 0 }));
     const sendIndex = (_req: express.Request, res: express.Response) => {
       res.setHeader('Cache-Control', 'no-cache');
-      // root + relative path: works even when the install path contains a dot-folder
-      res.sendFile('index.html', { root: clientDir });
+      res.type('html').send(stampedIndex);
     };
     app.get(['/', '/host', '/screen', '/play'], sendIndex);
   } else {
@@ -156,6 +162,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   const bots = new BotManager(hub, () => `http://127.0.0.1:${listenPort}`);
 
   io.on('connection', (sock) => {
+    sock.emit('build', buildId);
     hub.connect(sock.id);
     sockets.set(sock.id, sock);
     // clock sync: browsers measure round trips against this to agree on countdowns
