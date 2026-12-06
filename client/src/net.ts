@@ -15,6 +15,8 @@ export function serverNow(): number {
 export function clockQuality(): { offsetMs: number; rttMs: number } {
   return { offsetMs: Math.round(clockOffset), rttMs: Math.round(bestRtt) };
 }
+// read-only diagnostic (the latency checks read it from the page): window.cibClock()
+if (typeof window !== 'undefined') (window as unknown as { cibClock: typeof clockQuality }).cibClock = clockQuality;
 function roughSync(serverTime: number) {
   if (bestRtt !== Infinity) return;
   clockOffset = serverTime - Date.now();
@@ -90,7 +92,7 @@ export function useConnection<V extends { serverNow: number }>(getHello: () => H
   const emit = useCallback(<T = unknown,>(event: string, payload?: unknown): Promise<Ack<T>> => {
     return new Promise((resolve) => {
       const s = socketRef.current;
-      if (!s || !s.connected) return resolve({ ok: false, error: 'Not connected. Reconnecting…' });
+      if (!s || !s.connected) return resolve({ ok: false, error: 'You were offline for a moment, so that didn’t go through. Once the page says online, try again.' });
       s.timeout(8000).emit(event, payload, (err: unknown, res: Ack<T>) => {
         resolve(err ? { ok: false, error: 'No response from server. Check your connection.' } : res);
       });

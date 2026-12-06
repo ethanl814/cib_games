@@ -1,3 +1,4 @@
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import type { ScreenPayload } from '../../../shared/types';
 import { BriefingBody, BriefingHeader } from '../components/Briefing';
 import { ConnectionBanner } from '../components/common';
@@ -18,11 +19,13 @@ export function ScreenApp() {
     <div className="screen">
       <ConnectionBanner status={conn.status} />
       {showRound && v.round!.status === 'briefing' ? (
-        <div className="screen-briefing">
-          <BriefingHeader gameName={v.round!.gameName} label={v.round!.label} practice={v.round!.practice} lede={ui.briefing(v.game, { mode: 'screen' }).lede} big />
-          <BriefingBody doc={ui.briefing(v.game, { mode: 'screen' })} mode="screen" />
-          <div className="muted">Read the rules on your screen, then press “I’ve read it”. The host starts the round when everyone’s ready.</div>
-        </div>
+        <FitToScreen>
+          <div className="screen-briefing">
+            <BriefingHeader gameName={v.round!.gameName} label={v.round!.label} practice={v.round!.practice} lede={ui.briefing(v.game, { mode: 'screen' }).lede} big />
+            <BriefingBody doc={ui.briefing(v.game, { mode: 'screen' })} mode="screen" />
+            <div className="muted">Read the rules on your screen, then press “I’ve read it”. The host starts the round when everyone’s ready.</div>
+          </div>
+        </FitToScreen>
       ) : showRound ? (
         <ui.Screen g={v.game} label={v.round!.label} practice={v.round!.practice} />
       ) : (
@@ -30,6 +33,24 @@ export function ScreenApp() {
       )}
     </div>
   );
+}
+
+/** Shrinks its content (never below 55%) so it fits the projector without scrolling. */
+function FitToScreen({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.zoom = '1';
+      const avail = window.innerHeight - el.getBoundingClientRect().top - 16;
+      el.style.zoom = String(Math.max(0.55, Math.min(1, avail / el.scrollHeight)));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  });
+  return <div ref={ref}>{children}</div>;
 }
 
 function Lobby({ v }: { v: ScreenPayload }) {

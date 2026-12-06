@@ -8,7 +8,7 @@ type HostCmd = (cmd: string, args?: unknown) => Promise<Ack>;
 
 export function TurfHost({ g, cmd, connected }: { g: TurfHostView; cmd: HostCmd; connected: Record<string, boolean> }) {
   const [phase, setPhase] = useState('turn');
-  const [secs, setSecs] = useState('60');
+  const [secs, setSecs] = useState(String(g.settings.turnSeconds));
   const [show, setShow] = useState<'current' | 'last'>('current');
   const live = g.status !== 'finished';
   const placing = g.phase === 'place' && live;
@@ -43,6 +43,12 @@ export function TurfHost({ g, cmd, connected }: { g: TurfHostView; cmd: HostCmd;
             </div>
           </div>
         )}
+        {placing && g.lockedCount < g.players.length && (
+          <div className="small muted" style={{ maxWidth: 320 }}>
+            Waiting for: {g.current.filter((c) => !c.locked).map((c) => c.name).slice(0, 6).join(', ')}
+            {g.current.filter((c) => !c.locked).length > 6 ? ' …' : ''}. When they&apos;re done (or you press End this turn now), the turn ends.
+          </div>
+        )}
         <div style={{ flex: 1 }} />
         {live && (
           <>
@@ -50,7 +56,13 @@ export function TurfHost({ g, cmd, connected }: { g: TurfHostView; cmd: HostCmd;
               {placing ? 'End this turn now' : g.turn >= g.turns ? 'Finish now' : 'Next turn now'}
             </button>
             <span className="row" style={{ gap: 6 }}>
-              <select value={phase} onChange={(e) => setPhase(e.target.value)}>
+              <select
+                value={phase}
+                onChange={(e) => {
+                  setPhase(e.target.value);
+                  setSecs(String(e.target.value === 'first' ? g.settings.firstTurnSeconds : e.target.value === 'reveal' ? g.settings.revealSeconds : g.settings.turnSeconds));
+                }}
+              >
                 <option value="first">first turn</option>
                 <option value="turn">later turns</option>
                 <option value="reveal">results</option>
@@ -76,7 +88,7 @@ export function TurfHost({ g, cmd, connected }: { g: TurfHostView; cmd: HostCmd;
               </button>
             </div>
           )}
-          <TurfMapCanvas map={g.map} stores={stores} tint="all" names eventSpot={g.event && placing ? { spot: g.event.spot, badge: eventBadge(g.event) } : null} />
+          <TurfMapCanvas map={g.map} stores={stores} tint="all" names eventSpot={g.event ? { spot: g.event.spot, badge: eventBadge(g.event) } : null} />
         </div>
         <div className="panel turf-side">
           <h3>Players</h3>

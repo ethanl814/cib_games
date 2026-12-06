@@ -8,13 +8,13 @@ It's a spatial positioning game against the whole room at once (like Colonel Blo
 
 - **The map.** A city grid (40 × 24 squares) with a few named neighbourhoods of different sizes (Downtown ≈ 3,100 customers, Harbor ≈ 1,500, …) and a thin spread of customers everywhere. Brighter = more customers. The map holds **800 customers per player**, so a fair share is about $800 a turn however many play.
 - **A turn.** Everyone clicks (or taps) a square to put their store there, in secret, and can change their mind until the timer ends. Then **all stores appear at once**.
-- **Scoring.** Every customer goes to the **nearest store** (straight-line distance) and is worth **$1** to it. Customers exactly halfway between stores are split; two stores on the same square split everything they win.
+- **Scoring.** Every customer goes to the **nearest store** (straight-line distance) and is worth **$1** to it. Customers exactly halfway between stores are split; two stores on the same square split everything they win (the map fans them out with a ×2 badge).
 - **Next turn.** Your store **stays where it is** unless you move it. Moving costs a fee (Round 1 and 2: $100) in the turn you move.
 - **"I'm done".** When every player has pressed it, the turn ends early.
 - **Preview.** From turn 2, pointing at a square shows how many customers it would get *if everyone else stayed where they were last turn*. They usually don't.
 - **City events** (Round 2). From turn 2, one neighbourhood booms (2.5× customers) or slumps (30% of them) for that turn only. It's announced at the start of the turn, before anyone moves.
 - **Store sizes** (Expert only). A Store reaches 1.2× as far as a Kiosk ($450 a turn), a Flagship 1.4× ($1,000 a turn): a customer compares distance ÷ reach. If your neighbour goes big too, nobody gains ground and you both pay, so it's an arms race.
-- **Score.** Total profit over the round: customers won, minus fees (and store costs). The last turn of Round 2 counts double.
+- **Score.** Total profit over the round: customers won, minus fees (and store costs). In Round 2 the last turn's customers count double (fees don't).
 
 What each player sees: the heat map with neighbourhood names, everyone's stores and territory lines from the end of last turn (your area shaded in your colour), your current spot (marked "You"; a dashed ring shows the spot you're moving away from), the preview, a count of who has placed and who's done, last turn's top 5, and their own turn-by-turn results. Nobody sees anyone's new spot until the turn ends, except the host.
 
@@ -27,7 +27,7 @@ Everyone plays on one map, so there are no groups or tables to arrange. A new ma
 | Explain | – | 2 min | Read the briefing together on the projector: it shows the round's map. "Every customer walks to the nearest store; the busiest area only pays if not everyone goes there." |
 | Practice | **Tutorial** | ~5 min | 3 turns on a small map with 3 neighbourhoods, moving is free |
 | Round 1 | **Location** | ~8 min | 4 turns, 4 neighbourhoods, $100 to move. After turn 1, ask who went to the biggest neighbourhood and whether it paid |
-| Round 2 | **Shifting city** | ~8 min | 4 turns, 5 neighbourhoods, $100 to move, one city event a turn from turn 2, last turn counts double |
+| Round 2 | **Shifting city** | ~8 min | 4 turns, 5 neighbourhoods, $100 to move, one city event a turn from turn 2, last turn's customers count double |
 | Debrief | – | 3 min | See below |
 
 A turn is up to 100 s (first turn) or 75 s (later turns), plus 15 s of results; with everyone pressing "I'm done" it's usually much quicker. **Expert** (6 turns, events, store sizes, $150 to move, 75 / 50 s, no preview) is there for a rematch.

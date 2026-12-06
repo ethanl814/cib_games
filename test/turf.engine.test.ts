@@ -152,7 +152,8 @@ describe('Turf turns', () => {
     E.tick(st, st.phaseEndsAt!);
     const t2 = st.history[1];
     expect(t2.weight).toBe(2);
-    expect(t2.profit.p1).toBeCloseTo(2 * (t2.customers.p1 - 450), 1);
+    // the customers count double; the store cost is paid once
+    expect(t2.profit.p1).toBeCloseTo(2 * t2.customers.p1 - 450, 1);
     // p2 never placed: no store, no customers, no cost
     expect(t2.profit.p2).toBe(0);
     E.tick(st, st.phaseEndsAt!);

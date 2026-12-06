@@ -24,7 +24,7 @@ export const turfBriefing: BriefingFn = (g, ctx) => {
           `Store sizes: a Store reaches ${r.reach.store}× as far as a Kiosk and costs ${nice(r.storeCost)} a turn; a Flagship reaches ${r.reach.flagship}× and costs ${nice(r.flagshipCost)} a turn. If your neighbour goes big too, nobody gains ground and you both pay.`,
         ]
       : []),
-    ...(r.lastTurnDouble ? ['The last turn counts double.'] : []),
+    ...(r.lastTurnDouble ? ['The last turn’s customers count double (moving fees don’t).'] : []),
     r.preview
       ? 'From turn 2, pointing at a square shows how many customers it would get if everyone else stayed where they were. They usually don’t.'
       : 'No customer preview this round: work it out from the map.',
@@ -81,11 +81,12 @@ export const turfBriefing: BriefingFn = (g, ctx) => {
           </p>
         ),
       },
-      ...(g.map
+      // the projector shows the map as soon as the round begins; on players' screens it's worth a look now
+      ...(g.map && ctx.mode !== 'screen'
         ? [
             {
               heading: 'This round’s city',
-              body: <TurfMapCanvas map={g.map} stores={[]} tint="none" big={ctx.mode === 'screen'} />,
+              body: <TurfMapCanvas map={g.map} stores={[]} tint="none" />,
             },
           ]
         : []),
@@ -102,7 +103,7 @@ export const turfBriefing: BriefingFn = (g, ctx) => {
       <p>
         Your score is your total profit over the {r.turns} turns: customers won{r.moveFee > 0 ? ', minus moving fees' : ''}
         {r.sizes ? ' and store costs' : ''}
-        {r.lastTurnDouble ? ', with the last turn doubled' : ''}. Players are ranked by it.
+        {r.lastTurnDouble ? ', with the last turn’s customers doubled' : ''}. Players are ranked by it.
       </p>
     ),
   };

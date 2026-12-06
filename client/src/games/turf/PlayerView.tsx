@@ -27,6 +27,8 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
   const stores: MapStore[] = useMemo(() => lastStores(g), [g]);
   const ghost = placing && g.myPos ? { ...g.myPos, size: g.mySize } : null;
   const here = hover && placing && g.rules.preview ? previewAt(g, hover.x, hover.y) : null;
+  // the fee you'd pay this turn for ending up on that square (none if it's where you stood last turn)
+  const feeIfMoveTo = (c: { x: number; y: number }) => (myLast && (myLast.x !== c.x || myLast.y !== c.y) ? g.rules.moveFee : 0);
   const mine = placing && g.rules.preview && g.myPos ? previewAt(g, g.myPos.x, g.myPos.y) : null;
   const last = g.lastTurn;
   const myLastRow = last?.rows.find((r) => r.id === g.me) ?? null;
@@ -40,7 +42,7 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
           </div>
           <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>
             {finished ? 'Round over' : `Turn ${g.turn} of ${g.turns}`} {!finished && <>· <span className={cx(placing && 'warn')}>{g.phaseLabel}</span></>}
-            {g.turnWeight === 2 && !finished && <span className="pill live" style={{ marginLeft: 8 }}>counts double</span>}
+            {g.turnWeight === 2 && !finished && <span className="pill live" style={{ marginLeft: 8 }}>customers count double</span>}
           </div>
         </div>
         <div style={{ flex: 1 }} />
@@ -65,7 +67,7 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
           Turn {last!.turn}: you won <b className="num">{Math.round(myLastRow.customers).toLocaleString('en-US')}</b> customers
           {myLastRow.moveFee + myLastRow.sizeCost > 0 && <> and paid {money(myLastRow.moveFee + myLastRow.sizeCost)}</>} ·{' '}
           <b className={cx('num', pnlClass(myLastRow.profit))}>{money(myLastRow.profit, true)}</b>
-          {last!.weight === 2 && ' (doubled)'} · {ordinal(myLastRow.rank)} of {last!.rows.length} this turn
+          {last!.weight === 2 && ' (customers counted double)'} · {ordinal(myLastRow.rank)} of {last!.rows.length} this turn
         </div>
       )}
 
@@ -77,7 +79,7 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
             tint={g.phase === 'reveal' || finished ? 'all' : 'mine'}
             me={g.myIndex}
             ghost={ghost}
-            eventSpot={g.event && placing ? { spot: g.event.spot, badge: eventBadge(g.event) } : null}
+            eventSpot={g.event ? { spot: g.event.spot, badge: eventBadge(g.event) } : null}
             onPick={placing && g.canPlace ? (x, y) => void act({ type: 'place', x, y }) : undefined}
             onHover={setHover}
           />
@@ -119,12 +121,14 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
                   {g.last ? (
                     <>
                       <div>
-                        {hover ? <>Square you&apos;re pointing at: </> : <>Point at a square to see: </>}
+                        {hover ? <>Square you&apos;re pointing at: </> : <>Point at a square (or tap one) to see: </>}
                         <b className="num">{here !== null ? `≈ ${Math.round(here).toLocaleString('en-US')} customers` : '–'}</b>
+                        {here !== null && hover && feeIfMoveTo(hover) > 0 && <span className="muted"> − {money(feeIfMoveTo(hover))} to move = ≈ {money(here - feeIfMoveTo(hover))}</span>}
                       </div>
                       {mine !== null && (
                         <div>
                           Your spot now: <b className="num">≈ {Math.round(mine).toLocaleString('en-US')} customers</b>
+                          {moved && g.rules.moveFee > 0 && <span className="muted"> − {money(g.rules.moveFee)} to move = ≈ {money(mine - g.rules.moveFee)}</span>}
                         </div>
                       )}
                       <div className="muted">…if everyone else stays where they were last turn. They won&apos;t all stay.</div>
@@ -140,6 +144,7 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
                     {g.myLocked ? "Done ✓ (undo)" : "I'm done"}
                   </button>
                   <span className="muted small">
+                    {g.myLocked ? 'Locked in. Changing your spot un-does this. ' : ''}
                     {g.placedCount} of {g.players.length} placed · {g.lockedCount} done. When everyone is done, the turn ends early.
                   </span>
                 </div>
@@ -231,6 +236,12 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
           <h2>Round over</h2>
           <p>
             You finished <b>{ordinal(g.final.rank)}</b> of {g.final.of} with <b className={cx('num', pnlClass(g.final.total))}>{money(g.final.total)}</b>.
+            {g.myHistory.some((h) => !h.store) && (
+              <span className="muted">
+                {' '}
+                You had no store in {g.myHistory.filter((h) => !h.store).length} of {g.myHistory.length} turns (no store, no customers).
+              </span>
+            )}
           </p>
           <table style={{ maxWidth: 520 }} className="turf-table">
             <tbody>

@@ -86,7 +86,7 @@ export interface TurnRecord {
   customers: Record<PlayerId, number>;
   sizeCost: Record<PlayerId, number>;
   moveFee: Record<PlayerId, number>;
-  /** (customers − costs) × weight */
+  /** customers × weight − costs (on a double turn the customers count double; fees and costs don't) */
   profit: Record<PlayerId, number>;
 }
 
@@ -186,7 +186,7 @@ function resolveTurn(state: TurfState): void {
     rec.customers[p] = r2(customers[i]);
     rec.sizeCost[p] = st ? sizeCost(s, st.size) : 0;
     rec.moveFee[p] = moved ? s.moveFee : 0;
-    rec.profit[p] = r2(weight * (customers[i] - rec.sizeCost[p] - rec.moveFee[p]));
+    rec.profit[p] = r2(weight * customers[i] - rec.sizeCost[p] - rec.moveFee[p]);
   });
   state.history.push(rec);
 }
@@ -389,7 +389,7 @@ function baseView(state: TurfState) {
     rules: publicRules(state.settings),
     map: state.map,
     /** This turn's event, announced before anyone moves. */
-    event: state.status !== 'finished' && eventFor(state, state.turn) ? { ...eventFor(state, state.turn)!, text: eventText(state.city, eventFor(state, state.turn)!) } : null,
+    event: eventFor(state, state.turn) ? { ...eventFor(state, state.turn)!, text: eventText(state.city, eventFor(state, state.turn)!) } : null,
     /** Everyone in the round, in a fixed order (their colour on the map is their position here). */
     players: state.players.map((p, i) => ({ id: p, name: state.names[p], color: i })),
     /** Where every store stood at the end of the last turn (public), in `players` order. */

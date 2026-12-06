@@ -1673,6 +1673,9 @@ ul.plain li + li {
 .turf-map-panel {
   padding: 10px;
 }
+.turf-map {
+  overflow-x: auto;
+}
 .turf-map canvas {
   display: block;
   border-radius: 6px;

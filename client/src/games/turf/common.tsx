@@ -9,7 +9,7 @@ export type TurfHostView = ReturnType<typeof hostView>;
 export type TurfRules = TurfPlayerView['rules'];
 
 /** Distinct colours that read well on the dark map; a player's colour is their index in the round. */
-export const PALETTE = ['#4e9af1', '#f28e2b', '#e15759', '#59c1b6', '#6cc24a', '#edc948', '#c08ad8', '#ff9da7', '#c49a6c', '#9fb3c8', '#2fb0e8', '#ff6f3c', '#a3d977', '#f45b9a', '#8f7cf7', '#e8d15b', '#3fd0a0', '#d96b6b', '#77a6ff', '#c7c7c7'];
+export const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4f7df0', '#f58231', '#b45ee0', '#42d4f4', '#f032e6', '#bfef45', '#fabed4', '#36a39a', '#dcbeff', '#c58b4b', '#fffac8', '#ff8a80', '#aaffc3', '#b5b53a', '#ffd8b1', '#8c9cff', '#bdbdbd'];
 export const colorOf = (i: number) => PALETTE[((i % PALETTE.length) + PALETTE.length) % PALETTE.length];
 
 export function initials(name: string): string {
@@ -79,13 +79,14 @@ export function TurfMapCanvas({ map, stores, tint, me, ghost, eventSpot, names =
     const fit = () => {
       let w = Math.floor(el.clientWidth);
       if (maxHeight) w = Math.min(w, Math.floor((maxHeight * map.w) / map.h));
-      setWidth(Math.max(240, w));
+      // on a phone the map you click on stays big enough to aim (the box scrolls sideways)
+      setWidth(Math.max(onPick ? 600 : 240, w));
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, [maxHeight, map.w, map.h]);
+  }, [maxHeight, map.w, map.h, !!onPick]);
 
   const terr = useMemo(() => territories(map, stores.map((s) => s.store)), [map, stores]);
   const maxD = useMemo(() => Math.max(...map.demand), [map]);
@@ -145,12 +146,17 @@ export function TurfMapCanvas({ map, stores, tint, me, ghost, eventSpot, names =
       ctx.stroke();
     }
 
+    // Boxes already used by text, so later labels can step around them.
+    const taken: { x: number; y: number; w: number; h: number }[] = [];
+    const clashes = (r: { x: number; y: number; w: number; h: number }) =>
+      r.x < 0 || r.x + r.w > width || r.y < 0 || r.y + r.h > height || taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y);
+
     // neighbourhood names
     const fs = big ? Math.max(14, cs * 0.62) : Math.max(10, Math.min(13, cs * 0.6));
     ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     map.spots.forEach((s, k) => {
-      const ev = eventSpot && eventSpot.spot === k ? ` ${eventSpot.badge}` : '';
+      const ev = eventSpot && eventSpot.spot === k ? ` (${eventSpot.badge} this turn)` : '';
       const text = `${s.name} ≈${s.customers.toLocaleString('en-US')}${ev}`;
       const tx = (s.x + 0.5) * cs;
       const ty = Math.max(fs + 2, (s.y - 1.6) * cs);
@@ -159,26 +165,41 @@ export function TurfMapCanvas({ map, stores, tint, me, ghost, eventSpot, names =
       ctx.strokeText(text, tx, ty);
       ctx.fillStyle = ev ? '#ffd166' : 'rgba(240,242,245,0.85)';
       ctx.fillText(text, tx, ty);
+      const w = ctx.measureText(text).width;
+      taken.push({ x: tx - w / 2, y: ty - fs, w, h: fs + 4 });
     });
 
-    // a name in a small dark tag, so it stays readable over neighbourhood labels and borders
-    const tag = (text: string, tx: number, ty: number, size: number, color = '#f2f3f5') => {
+    // a name in a small dark tag, placed in the first free spot around (cx, cy) at distance `gap`
+    const tag = (text: string, cxp: number, cyp: number, gap: number, size: number, color = '#f2f3f5', preferAbove = false) => {
       ctx.font = `600 ${size}px Inter, system-ui, sans-serif`;
       const w = ctx.measureText(text).width + 8;
-      ctx.fillStyle = 'rgba(12,14,18,0.82)';
+      const h = size + 5;
+      const below = { x: cxp - w / 2, y: cyp + gap };
+      const above = { x: cxp - w / 2, y: cyp - gap - h };
+      const options = [
+        ...(preferAbove ? [above, below] : [below, above]),
+        { x: cxp + gap, y: cyp - h / 2 },
+        { x: cxp - gap - w, y: cyp - h / 2 },
+        { x: cxp - w / 2, y: cyp + gap + h + 2 },
+        { x: cxp - w / 2, y: cyp - gap - 2 * h - 2 },
+      ];
+      const spot = options.find((o) => !clashes({ ...o, w, h })) ?? options[0];
+      taken.push({ ...spot, w, h });
+      ctx.fillStyle = 'rgba(12,14,18,0.86)';
       ctx.beginPath();
-      ctx.roundRect(tx - w / 2, ty - size + 1, w, size + 5, 4);
+      ctx.roundRect(spot.x, spot.y, w, h, 4);
       ctx.fill();
       ctx.fillStyle = color;
       ctx.textAlign = 'center';
-      ctx.fillText(text, tx, ty + 1);
+      ctx.fillText(text, spot.x + w / 2, spot.y + size);
     };
 
     // stores
-    const drawStore = (st: PlacedStore, color: string, label: string, mine: boolean, dashed = false) => {
-      const cxp = (st.x + 0.5) * cs;
-      const cyp = (st.y + 0.5) * cs;
-      const rad = Math.max(big ? 9 : 6, cs * 0.46) * (st.size === 'flagship' ? 1.3 : st.size === 'store' ? 1.15 : 1) * (mine ? 1.15 : 1);
+    const markerR = (st: PlacedStore) => Math.max(big ? 9 : 6, cs * 0.46) * (st.size === 'flagship' ? 1.3 : st.size === 'store' ? 1.15 : 1);
+    const drawStore = (st: PlacedStore, color: string, label: string, mine: boolean, dashed = false, at?: { x: number; y: number }) => {
+      const cxp = at?.x ?? (st.x + 0.5) * cs;
+      const cyp = at?.y ?? (st.y + 0.5) * cs;
+      const rad = markerR(st) * (mine ? 1.15 : 1);
       ctx.beginPath();
       ctx.arc(cxp, cyp, rad, 0, Math.PI * 2);
       if (dashed) {
@@ -194,7 +215,7 @@ export function TurfMapCanvas({ map, stores, tint, me, ghost, eventSpot, names =
       ctx.lineWidth = mine ? 3 : 1.5;
       ctx.strokeStyle = mine ? '#ffffff' : 'rgba(10,12,16,0.9)';
       ctx.stroke();
-      if (rad >= 8) {
+      if (rad >= 8 && label) {
         ctx.fillStyle = '#0d0f13';
         ctx.font = `700 ${Math.round(rad * 0.85)}px Inter, system-ui, sans-serif`;
         ctx.textAlign = 'center';
@@ -203,25 +224,51 @@ export function TurfMapCanvas({ map, stores, tint, me, ghost, eventSpot, names =
         ctx.textBaseline = 'alphabetic';
       }
     };
-    const markerR = (st: PlacedStore) => Math.max(big ? 9 : 6, cs * 0.46) * (st.size === 'flagship' ? 1.3 : st.size === 'store' ? 1.15 : 1);
+
+    // Stores on the same square fan out around it, with a ×N badge, so nobody disappears under someone else.
+    const groups = new Map<string, MapStore[]>();
     for (const s of stores) {
       if (ghost && s.index === me) {
         // your spot last turn: a dashed ring if you're moving away from it
         if (s.store.x !== ghost.x || s.store.y !== ghost.y) drawStore(s.store, colorOf(s.index), '', true, true);
         continue;
       }
-      drawStore(s.store, colorOf(s.index), initials(s.name), s.index === me);
+      const key = `${s.store.x},${s.store.y}`;
+      groups.set(key, [...(groups.get(key) ?? []), s]);
     }
-    if (names) {
-      for (const s of stores) {
-        if (ghost && s.index === me) continue;
-        tag(s.name, (s.store.x + 0.5) * cs, (s.store.y + 0.5) * cs + markerR(s.store) + (big ? 18 : 13), big ? 15 : 11);
+    // "You" goes first, so it gets the best spot
+    const youAt = ghost ?? stores.find((s) => s.index === me)?.store ?? null;
+    if (youAt && me !== undefined) tag('You', (youAt.x + 0.5) * cs, (youAt.y + 0.5) * cs, markerR(youAt) + 4, big ? 15 : 11, '#ffffff', true);
+    for (const g of groups.values()) {
+      const cx0 = (g[0].store.x + 0.5) * cs;
+      const cy0 = (g[0].store.y + 0.5) * cs;
+      const r0 = markerR(g[0].store);
+      g.forEach((s, k) => {
+        const a = -Math.PI / 2 + (2 * Math.PI * k) / g.length;
+        const at = g.length === 1 ? undefined : { x: cx0 + r0 * 0.9 * Math.cos(a), y: cy0 + r0 * 0.9 * Math.sin(a) };
+        drawStore(s.store, colorOf(s.index), g.length === 1 ? initials(s.name) : '', s.index === me, false, at);
+      });
+      if (g.length > 1) {
+        const bx = cx0 + r0 * 1.6;
+        const by = cy0 - r0 * 1.6;
+        const br = Math.max(7, r0 * 0.75);
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.fillStyle = '#0d0f13';
+        ctx.font = `800 ${Math.round(br * 1.05)}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`×${g.length}`, bx, by + 0.5);
+        ctx.textBaseline = 'alphabetic';
+      }
+      if (names) {
+        const label = g.length === 1 ? g[0].name : g.length === 2 ? `${g[0].name} + ${g[1].name}` : `${g[0].name} + ${g.length - 1} more`;
+        tag(label, cx0, cy0, r0 * (g.length > 1 ? 1.9 : 1) + 4, big ? 15 : 11);
       }
     }
-    // "You" above your own store, so you can find it at a glance
-    const youAt = ghost ?? stores.find((s) => s.index === me)?.store ?? null;
     if (ghost && me !== undefined) drawStore(ghost, colorOf(me), '', true);
-    if (youAt && me !== undefined) tag('You', (youAt.x + 0.5) * cs, (youAt.y + 0.5) * cs - markerR(youAt) - 6, big ? 15 : 11, '#ffffff');
     if (hover && onPick) {
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#ffffff';
@@ -316,11 +363,12 @@ export function RulesText({ rules }: { rules: TurfRules }) {
           measured ÷ reach, so a big store wins customers that are a bit closer to a small one.
         </li>
       )}
-      {rules.lastTurnDouble && <li>The last turn counts double.</li>}
+      {rules.lastTurnDouble && <li>The last turn&apos;s customers count double (fees and costs don&apos;t).</li>}
       <li>
         {rules.turns} turns. Your score is your total profit: customers won{rules.moveFee > 0 ? ', minus moving fees' : ''}
         {rules.sizes ? ' and store costs' : ''}.
       </li>
+      <li>Two stores on the same square split everything they win. Stacked stores show as a ×N badge on the map.</li>
     </ul>
   );
 }

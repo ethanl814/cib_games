@@ -40,11 +40,11 @@ export function TurfScreen({ g, label, practice }: { g: TurfScreenView; label: s
       </div>
 
       {g.event && placing && <div className="banner turf-event big">This turn: {g.event.text}</div>}
-      {g.turnWeight === 2 && placing && <div className="banner turf-event big">Last turn: it counts double.</div>}
+      {g.turnWeight === 2 && placing && <div className="banner turf-event big">Last turn: customers count double.</div>}
 
       <div className="turf-screen">
         <div className="turf-screen-map">
-          <TurfMapCanvas map={g.map} stores={stores} tint={placing ? 'none' : 'all'} names big maxHeight={Math.max(360, window.innerHeight - (g.event || g.turnWeight === 2 ? 300 : 240))} eventSpot={g.event && placing ? { spot: g.event.spot, badge: eventBadge(g.event) } : null} />
+          <TurfMapCanvas map={g.map} stores={stores} tint={placing ? 'none' : 'all'} names big maxHeight={Math.max(360, window.innerHeight - (g.event || g.turnWeight === 2 ? 300 : 240))} eventSpot={g.event ? { spot: g.event.spot, badge: eventBadge(g.event) } : null} />
           <div className="muted turf-legend">
             Brighter = more customers. Every customer goes to the nearest store.{' '}
             {placing ? (stores.length ? 'Showing where everyone was at the end of last turn. New spots stay secret until the timer ends.' : 'Stores appear when the timer ends.') : ''}
@@ -75,9 +75,9 @@ export function TurfScreen({ g, label, practice }: { g: TurfScreenView; label: s
               {last.event && <div className="muted">{last.event}</div>}
               <table className="turf-table">
                 <tbody>
-                  {last.rows.slice(0, 6).map((r) => (
+                  {[...last.rows].sort((a, b) => b.customers - a.customers).slice(0, 6).map((r, i) => (
                     <tr key={r.id}>
-                      <td className="num">{r.rank}</td>
+                      <td className="num">{i + 1}</td>
                       <td>
                         <span className="turf-swatch" style={{ background: colorOf(g.players.findIndex((p) => p.id === r.id)) }} />
                         {r.name}

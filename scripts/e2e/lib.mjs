@@ -199,6 +199,10 @@ export async function createContext({ name, url, players = 12, out = 'e2e-shots'
       await new Promise((r) => server.once('exit', r));
       server = await startServerProc();
     },
+    /** From now until endOutage(), connection errors in page consoles are expected (a simulated Wi-Fi drop). */
+    beginOutage() {
+      expectingOutage = true;
+    },
     endOutage() {
       expectingOutage = false;
     },

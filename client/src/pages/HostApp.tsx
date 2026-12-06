@@ -463,7 +463,7 @@ function LiveRound({ v, r, cmd, connected }: { v: HostPayload; r: HostRoundInfo;
         )}
         <button
           onClick={() => {
-            if (window.confirm('End the round now? Completed periods count; the current one is discarded.')) void cmd('round.finish');
+            if (window.confirm('End the round now? What’s already finished counts (hands, turns, episodes); the one in progress is discarded.')) void cmd('round.finish');
           }}
         >
           End round
