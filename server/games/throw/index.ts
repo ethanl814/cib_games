@@ -5,48 +5,48 @@ import type { ThrowSettings, ThrowState } from './engine.js';
 
 const D = E.DEFAULT_SETTINGS;
 
-const tutorial: Partial<ThrowSettings> = { hands: 2, tradeSeconds: 90, decideSeconds: 15, drawTradeSeconds: 25, ownShortLimit: 0, ownerBonus: 0, form4: 'off', houseMM: true };
-const block1: Partial<ThrowSettings> = { hands: 3, ownShortLimit: 0, ownerBonus: 0 };
+const tutorial: Partial<ThrowSettings> = { hands: 2, tradeSeconds: 75, decideSeconds: 25, drawTradeSeconds: 30, ownShortLimit: 0, ownerBonus: 0, form4: 'off', houseMM: true };
+const block1: Partial<ThrowSettings> = { hands: 2, ownShortLimit: 0, ownerBonus: 0 };
 // Owner bonus is in dollars; a contract pays $100. Throwing beats honest play exactly when you are
 // short more than bonus/100 contracts of your own seat (see docs/games/throw.md), so 300 means
 // "throwing only pays once you're short 4 or more".
-const block2: Partial<ThrowSettings> = { hands: 3, ownShortLimit: D.maxPosition, ownerBonus: 300 };
+const block2: Partial<ThrowSettings> = { hands: 2, ownShortLimit: D.maxPosition, ownerBonus: 300 };
 const block3: Partial<ThrowSettings> = { ...block2, form4: 'phase', ownerBonus: 200 };
-const expert: Partial<ThrowSettings> = { hands: 3, tradeSeconds: 45, decideSeconds: 10, drawTradeSeconds: 15, houseMM: false, ownShortLimit: D.maxPosition, ownerBonus: 250, form4: 'phase' };
+const expert: Partial<ThrowSettings> = { hands: 3, tradeSeconds: 50, decideSeconds: 15, drawTradeSeconds: 20, houseMM: false, ownShortLimit: D.maxPosition, ownerBonus: 250, form4: 'phase' };
 
 export const throwModule: GameModule<ThrowState, ThrowSettings> = {
   meta: {
     id: 'throw',
     name: 'Throw',
-    tagline: 'The card game: trade on who wins the hand, while each seat’s owner controls its draws.',
+    tagline: 'The dice game: trade on which seat wins the hand, while each seat’s owner secretly controls its rolls.',
     available: true,
     lineupLabel: 'Table',
     presets: [
       { id: 'tutorial', name: 'Tutorial (practice)', description: '2 hands, long trading windows, no shorting your own seat, no owner bonus, house market maker on.', practice: true, settings: { ...D, ...tutorial } },
-      { id: 'block1', name: 'Block 1: Honest seats', description: '3 hands. You cannot be short your own seat, so nobody can profit from throwing. Learn to price and to read the order flow.', practice: false, settings: { ...D, ...block1 } },
-      { id: 'block2', name: 'Block 2: Throwing allowed', description: '3 hands. You may short your own seat (up to 10). The winning seat’s owner gets a $300 bonus, so throwing pays only from a short of 4+.', practice: false, settings: { ...D, ...block2 } },
+      { id: 'block1', name: 'Block 1: Honest seats', description: '2 hands. You cannot be short your own seat, so nobody can profit from throwing. Learn to price and to read the order flow.', practice: false, settings: { ...D, ...block1 } },
+      { id: 'block2', name: 'Block 2: Throwing allowed', description: '2 hands. You may short your own seat (up to 10). The winning seat’s owner gets a $300 bonus, so throwing pays only from a short of 4+.', practice: false, settings: { ...D, ...block2 } },
       { id: 'block3', name: 'Block 3: Form 4', description: 'Block 2, plus every owner’s position in their own seat is published after each trading window. Bonus $200.', practice: false, settings: { ...D, ...block3 } },
       { id: 'expert', name: 'Expert', description: 'Faster windows, no house market maker (all liquidity is yours), throwing allowed, Form 4 on, bonus $250.', practice: false, settings: { ...D, ...expert } },
     ],
     settingsSchema: [
-      { key: 'seats', label: 'Seats per table', type: 'number', min: 4, max: 6, step: 1, section: 'Structure', help: 'Players are spread over as few tables as possible; empty seats are played by the house (draws to 17, never trades).' },
+      { key: 'seats', label: 'Seats per table', type: 'number', min: 4, max: 6, step: 1, section: 'Structure', help: 'Players are spread over as few tables as possible; empty seats are played by the house (rolls while under the house line, never trades).' },
       { key: 'hands', label: 'Hands this round', type: 'number', min: 1, max: 20, step: 1, section: 'Structure' },
-      { key: 'hiddenCards', label: 'Hidden cards per seat', type: 'number', min: 1, max: 2, step: 1, section: 'Structure', help: 'Plus one face-up card. With 2 hidden cards about 38% of seats bust on the deal, so 1 is the default.' },
-      { key: 'maxDraws', label: 'Draw rounds (max hits per seat)', type: 'number', min: 1, max: 4, step: 1, section: 'Structure' },
+      { key: 'maxDraws', label: 'Roll rounds (max extra dice per seat)', type: 'number', min: 1, max: 4, step: 1, section: 'Structure' },
+      { key: 'houseRollBelow', label: 'House rule: roll while total is under', type: 'number', min: 4, max: 36, step: 1, section: 'Structure', help: 'Used by house seats and by owners who don’t choose.' },
       {
         key: 'dealMode',
         label: 'Dealing',
         type: 'select',
         section: 'Structure',
-        help: 'Duplicate is only for when tables cannot talk to each other: players at different tables could compare hidden cards.',
+        help: 'Duplicate is only for when tables cannot talk to each other: players at different tables could compare secret dice.',
         options: [
-          { value: 'separate', label: 'Separate deck per table (default)' },
-          { value: 'duplicate', label: 'Duplicate: every table gets the same cards' },
+          { value: 'separate', label: 'Separate dice per table (default)' },
+          { value: 'duplicate', label: 'Duplicate: every table gets the same dice' },
         ],
       },
       { key: 'tradeSeconds', label: 'Opening trade (s)', type: 'number', min: 5, max: 300, step: 5, section: 'Timing' },
-      { key: 'decideSeconds', label: 'Hit/stand decision (s)', type: 'number', min: 3, max: 120, step: 1, section: 'Timing', help: 'Trading stays open while owners decide.' },
-      { key: 'drawTradeSeconds', label: 'Trading after each draw (s)', type: 'number', min: 3, max: 300, step: 1, section: 'Timing' },
+      { key: 'decideSeconds', label: 'Roll/stop decision (s)', type: 'number', min: 3, max: 120, step: 1, section: 'Timing', help: 'Trading stays open while owners decide.' },
+      { key: 'drawTradeSeconds', label: 'Trading after each roll (s)', type: 'number', min: 3, max: 300, step: 1, section: 'Timing' },
       { key: 'revealSeconds', label: 'Reveal (s)', type: 'number', min: 3, max: 120, step: 1, section: 'Timing' },
       { key: 'maxPosition', label: 'Position limit per contract', type: 'number', min: 1, max: 100, step: 1, section: 'Trading', help: 'Long or short, counting resting orders.' },
       { key: 'maxOrderQty', label: 'Max contracts per order', type: 'number', min: 1, max: 100, step: 1, section: 'Trading' },
@@ -62,12 +62,12 @@ export const throwModule: GameModule<ThrowState, ThrowSettings> = {
           { value: 'phase', label: 'Publish owners’ own-seat positions after every trading window' },
         ],
       },
-      { key: 'announceBusts', label: 'Announce busts immediately', type: 'boolean', section: 'Throwing', help: 'Off: a busted seat just looks like it stood.' },
-      { key: 'houseMM', label: 'House market maker', type: 'boolean', section: 'House', help: 'Quotes every contract around a fair value computed from public cards only. Easy liquidity; the sharp players pick it off.' },
+      { key: 'announceBusts', label: 'Announce busts immediately', type: 'boolean', section: 'Throwing', help: 'Off: only the owner knows; a bust seat looks like any other and can keep rolling.' },
+      { key: 'houseMM', label: 'House market maker', type: 'boolean', section: 'House', help: 'Quotes every contract around a fair value computed from the face-up dice only. Easy liquidity; the sharp players pick it off.' },
       { key: 'houseSpread', label: 'House spread (price points)', type: 'number', min: 2, max: 60, step: 1, section: 'House' },
       { key: 'houseSize', label: 'House size per side', type: 'number', min: 1, max: 50, step: 1, section: 'House' },
       { key: 'mcSims', label: 'Fair-value simulations', type: 'number', min: 200, max: 20000, step: 100, section: 'House' },
-      { key: 'duplicateScoring', label: 'Duplicate scoring (duplicate dealing, 2+ tables)', type: 'boolean', section: 'Scoring', help: 'Only with duplicate dealing: each hand, compare your P&L with everyone who held the same seat (same cards) at another table. With separate decks, score = P&L.' },
+      { key: 'duplicateScoring', label: 'Duplicate scoring (duplicate dice, 2+ tables)', type: 'boolean', section: 'Scoring', help: 'Only with duplicate dice: each hand, compare your P&L with everyone who held the same seat (same dice) at another table. Otherwise score = P&L.' },
     ],
   },
   normalizeSettings: E.normalizeSettings,

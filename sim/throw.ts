@@ -1,157 +1,191 @@
-// Balance checks for Throw. Run: npx tsx sim/throw.ts
+// Balance checks for Throw (dice). Run: npx tsx sim/throw.ts
 //
-// A. How hands play out under the house rule (draws, busts, ties, win rate by up card).
+// A. How hands play out under the house rule (rolls, busts, winning totals) for several house lines.
 // B. Calibration of the house market maker's public-info fair value.
-// C. How much an owner's hidden card is worth (informed vs public estimate).
-// D. Throwing: how much busting your own seat changes its win chance, and when it pays vs the bonus.
+// C. How much an owner's secret dice are worth (informed vs public estimate).
+// D. Smarter owners: does "roll when behind, stop when ahead" beat the house rule?
+// E. Rolling every round vs. the house rule.  F. Sinking your own seat by stopping at once, and when
+// that pays vs the owner bonus.  G. What the secret dice are worth.  H. Best replies to different tables.
 
-import { handTotal, houseWantsHit, payouts, winProbs, type McSeat } from '../server/games/throw/engine.js';
-import { makeRng, rand, shuffle } from '../server/rng.js';
+import { SECRET_DICE, bustsOn, houseWantsRoll, payouts, rollDie, sum, winProbs, type McSeat } from '../server/games/throw/engine.js';
+import { makeRng, rand } from '../server/rng.js';
 
 const SEATS = 5;
-const DRAWS = 3;
-const HIDDEN = 1;
-const rng = makeRng(20261205);
+const ROLLS = 3;
+const rng = makeRng(20261206);
 const rnd = () => rand(rng);
 
 interface Hand {
-  hidden: number[][];
+  secret: number[][];
   up: number[];
   piles: number[][];
 }
 
 function deal(): Hand {
-  const deck = shuffle(rng, Array.from({ length: 52 }, (_, i) => i));
-  const per = HIDDEN + 1 + DRAWS;
   return {
-    hidden: Array.from({ length: SEATS }, (_, i) => deck.slice(i * per, i * per + HIDDEN)),
-    up: Array.from({ length: SEATS }, (_, i) => deck[i * per + HIDDEN]),
-    piles: Array.from({ length: SEATS }, (_, i) => deck.slice(i * per + HIDDEN + 1, i * per + HIDDEN + 1 + DRAWS)),
+    secret: Array.from({ length: SEATS }, () => Array.from({ length: SECRET_DICE }, () => rollDie(rnd))),
+    up: Array.from({ length: SEATS }, () => rollDie(rnd)),
+    piles: Array.from({ length: SEATS }, () => Array.from({ length: ROLLS }, () => rollDie(rnd))),
   };
 }
 
-/** Play every seat by the house rule, except `override` seats which follow their own policy. */
-function play(h: Hand, override: Record<number, (cards: number[]) => boolean> = {}) {
-  const cards = h.hidden.map((hid, i) => [...hid, h.up[i]]);
-  const draws = new Array(SEATS).fill(0);
+type Policy = (seat: number, total: number, busted: boolean, others: { showing: number }[], h: Hand) => boolean;
+const houseRule =
+  (below: number): Policy =>
+  (_s, total) =>
+    houseWantsRoll(total, below);
+
+/** Play a hand: every seat follows `policy` unless overridden. */
+function play(h: Hand, policy: Policy, override: Record<number, Policy> = {}) {
+  const drawn: number[][] = h.up.map(() => []);
+  const busted = new Array(SEATS).fill(false);
   const done = new Array(SEATS).fill(false);
-  for (let r = 0; r < DRAWS; r++) {
+  for (let r = 0; r < ROLLS; r++) {
+    const showing = h.up.map((u, i) => ({ showing: u + sum(drawn[i]) }));
+    const choices = h.up.map((_, i) => {
+      if (done[i]) return false;
+      const total = sum(h.secret[i]) + h.up[i] + sum(drawn[i]);
+      return (override[i] ?? policy)(i, total, busted[i], showing.filter((_, j) => j !== i), h);
+    });
     for (let i = 0; i < SEATS; i++) {
       if (done[i]) continue;
-      const wants = (override[i] ?? houseWantsHit)(cards[i]);
-      if (!wants) {
+      if (!choices[i]) {
         done[i] = true;
         continue;
       }
-      cards[i].push(h.piles[i][draws[i]++]);
-      if (handTotal(cards[i]).total > 21) done[i] = true;
+      const d = h.piles[i][drawn[i].length];
+      drawn[i].push(d);
+      if (bustsOn(h.secret[i], d)) busted[i] = true;
     }
   }
-  const totals = cards.map((c) => handTotal(c).total);
-  return { totals, draws, ...payouts(totals) };
+  const totals = h.up.map((u, i) => sum(h.secret[i]) + u + sum(drawn[i]));
+  return { totals, busted, drawn, ...payouts(totals, busted) };
 }
 
+const N = 20_000;
 const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
-const rankName = (c: number) => ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][c % 13];
 
-// ---------------------------------------------------------------- A
-{
-  const N = 20000;
-  let draws = 0;
-  let decisionSeats = 0;
+console.log('A. House rule only, 5 seats, 3 roll rounds');
+for (const below of [12, 13, 14, 15, 16]) {
+  let rolls = 0;
   let busts = 0;
   let allBust = 0;
   let ties = 0;
-  const winTotal: Record<number, number> = {};
-  const byUp: Record<string, { n: number; w: number }> = {};
+  const win: number[] = [];
   for (let k = 0; k < N; k++) {
-    const h = deal();
-    const r = play(h);
-    for (let i = 0; i < SEATS; i++) {
-      draws += r.draws[i];
-      if (handTotal([...h.hidden[i], h.up[i]]).total < 17) decisionSeats++;
-      if (r.totals[i] > 21) busts++;
-      const v = Math.min(10, (h.up[i] % 13) + 1);
-      const key = v === 1 ? 'A' : String(v);
-      byUp[key] ??= { n: 0, w: 0 };
-      byUp[key].n++;
-      byUp[key].w += r.pay[i] / 100;
-    }
-    if (r.totals.every((t) => t > 21)) allBust++;
+    const r = play(deal(), houseRule(below));
+    rolls += sum(r.drawn.map((d) => d.length));
+    busts += r.busted.filter(Boolean).length;
+    if (r.busted.every(Boolean)) allBust++;
     if (r.winners.length > 1) ties++;
-    const wt = r.totals[r.winners[0]];
-    winTotal[wt] = (winTotal[wt] ?? 0) + 1;
+    win.push(r.totals[r.winners[0]]);
   }
-  console.log('A. Hands under the house rule (5 seats, 1 hidden + 1 up, up to 3 draws), %d hands', N);
-  console.log(`   avg draws per seat ${(draws / N / SEATS).toFixed(2)} · seats that start below 17 (a real hit/stand choice) ${pct(decisionSeats / N / SEATS)}`);
-  console.log(`   seats that bust ${pct(busts / N / SEATS)} · every seat busts ${pct(allBust / N)} · split pots ${pct(ties / N)}`);
-  console.log('   winning total:', Object.entries(winTotal).sort((a, b) => +a[0] - +b[0]).map(([t, n]) => `${t}:${pct(n / N)}`).join(' '));
-  console.log('   win rate by up card:', ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((k) => `${k}:${pct(byUp[k].w / byUp[k].n)}`).join(' '));
-  void rankName;
+  win.sort((a, b) => a - b);
+  console.log(`  roll below ${below}: ${(rolls / N / SEATS).toFixed(2)} rolls/seat, ${pct(busts / N / SEATS)} of seats bust, all bust ${pct(allBust / N)}, ties ${pct(ties / N)}, winning total median ${win[N >> 1]} (10-90%: ${win[Math.floor(N * 0.1)]}-${win[Math.floor(N * 0.9)]})`);
 }
 
-// ---------------------------------------------------------------- B + C
+console.log('\nB+C. Fair value from public info vs. what the owner knows (before any roll)');
 {
-  const N = 3000;
-  const buckets = Array.from({ length: 10 }, () => ({ n: 0, pred: 0, won: 0 }));
-  let edge = 0;
-  let bigEdge = 0;
-  let mcMs = 0;
+  let brierPub = 0;
+  let brierOwn = 0;
+  const M = 1500;
+  for (let k = 0; k < M; k++) {
+    const h = deal();
+    const pub: McSeat[] = h.up.map((u) => ({ up: u, drawn: [], secret: null, active: true }));
+    const fair = winProbs(pub, ROLLS, 400, rnd);
+    const own = winProbs(pub.map((s, i) => (i === 0 ? { ...s, secret: h.secret[0] } : s)), ROLLS, 400, rnd);
+    const res = play(h, houseRule(14));
+    const won = res.pay[0] / 100;
+    brierPub += (fair[0] / 100 - won) ** 2;
+    brierOwn += (own[0] / 100 - won) ** 2;
+  }
+  console.log(`  Brier score seat 1: public ${(brierPub / M).toFixed(4)} vs owner ${(brierOwn / M).toFixed(4)} (lower = better; the gap is the owner's edge)`);
+}
+
+console.log('\nD. A smarter owner (roll while behind the best face-up total + 7, stop when bust is likely) vs the house rule');
+{
+  let base = 0;
+  let smart = 0;
+  const smartPolicy: Policy = (s, total, busted, others, h) => {
+    if (busted) return false;
+    const pair = h.secret[s][0] === h.secret[s][1];
+    const target = Math.max(...others.map((o) => o.showing + 7));
+    return total < (pair ? Math.max(target, 15) : Math.min(target, 16));
+  };
   for (let k = 0; k < N; k++) {
     const h = deal();
-    const pub: McSeat[] = h.up.map((u) => ({ known: [u], unknown: HIDDEN, active: true }));
-    const t0 = performance.now();
-    const fair = winProbs(pub, DRAWS, 1500, rnd);
-    mcMs += performance.now() - t0;
-    const r = play(h);
-    for (let i = 0; i < SEATS; i++) {
-      const b = buckets[Math.min(9, Math.floor(fair[i] / 10))];
-      b.n++;
-      b.pred += fair[i] / 100;
-      b.won += r.pay[i] / 100;
+    base += play(h, houseRule(14)).pay[0];
+    smart += play(h, houseRule(14), { 0: smartPolicy }).pay[0];
+  }
+  console.log(`  seat 1 wins ${pct(base / N / 100)} by the house rule, ${pct(smart / N / 100)} playing smart (fair share ${pct(1 / SEATS)})`);
+}
+
+console.log('\nE. Rolling every round is the bold play, not a throw');
+{
+  let base = 0;
+  let bold = 0;
+  for (let k = 0; k < N; k++) {
+    const h = deal();
+    base += play(h, houseRule(14)).pay[0];
+    bold += play(h, houseRule(14), { 0: () => true }).pay[0];
+  }
+  console.log(`  seat 1 wins ${pct(base / N / 100)} normally, ${pct(bold / N / 100)} when it rolls every round (bust risk ${pct(1 - (2 / 3) ** 3)} with two different secret dice)`);
+}
+
+console.log('\nF. Sinking: seat 1 stops at once (the quiet throw)');
+{
+  let base = 0;
+  let sunk = 0;
+  for (let k = 0; k < N; k++) {
+    const h = deal();
+    base += play(h, houseRule(14)).pay[0];
+    sunk += play(h, houseRule(14), { 0: () => false }).pay[0];
+  }
+  const drop = (base - sunk) / N / 100;
+  console.log(`  seat 1 wins ${pct(base / N / 100)} normally, ${pct(sunk / N / 100)} if it stops at once: a drop of ${(100 * drop).toFixed(1)} points`);
+  for (const bonus of [0, 200, 300, 500]) {
+    const row = [1, 2, 3, 4, 6, 10].map((short) => {
+      const gain = Math.round((100 * short - bonus) * drop);
+      return gain >= 0 ? `+${gain}` : `${gain}`;
+    });
+    console.log(`  bonus ${bonus}: gain from sinking when short 1/2/3/4/6/10 -> ${row.join(' / ')}`);
+  }
+}
+
+console.log('\nH. No single best way to play your seat: the best reply depends on the table');
+{
+  const below =
+    (line: number): Policy =>
+    (_s, total, busted) =>
+      !busted && total < line;
+  const policies: Record<string, Policy> = {
+    'stop at once': () => false,
+    'roll every round': (_s, _t, busted) => !busted,
+    'roll under 14': below(14),
+    'roll under 17': below(17),
+    'roll under 20': below(20),
+  };
+  for (const field of ['roll under 14', 'roll every round', 'roll under 17']) {
+    const line: string[] = [];
+    for (const [name, p] of Object.entries(policies)) {
+      let w = 0;
+      for (let k = 0; k < N; k++) w += play(deal(), policies[field], { 0: p }).pay[0];
+      line.push(`${name} ${pct(w / N / 100)}`);
     }
-    // owner of seat 0 also knows its hidden card
-    const informed = winProbs(
-      pub.map((s, i) => (i === 0 ? { known: [...h.hidden[0], h.up[0]], unknown: 0, active: true } : s)),
-      DRAWS,
-      800,
-      rnd,
-    );
-    const d = Math.abs(informed[0] - fair[0]);
-    edge += d;
-    if (d >= 10) bigEdge++;
+    console.log(`  table plays "${field}": ${line.join(', ')}`);
   }
-  console.log('\nB. House fair value calibration (public info, 1500 sims), %d hands, %s ms per table', N, (mcMs / N).toFixed(1));
-  for (const [i, b] of buckets.entries()) if (b.n > 30) console.log(`   predicted ${i * 10}-${i * 10 + 10}%: mean ${pct(b.pred / b.n)} vs realized ${pct(b.won / b.n)}  (n=${b.n})`);
-  console.log('\nC. What the hidden card is worth to its owner');
-  console.log(`   mean |informed - public| = ${(edge / N).toFixed(1)} price points · owner edge >= 10 points on ${pct(bigEdge / N)} of seats`);
-  console.log(`   => trading 10 contracts on that edge is worth ~$${((edge / N) * 10).toFixed(0)} per hand on average to an owner`);
 }
 
-// ---------------------------------------------------------------- D
+console.log('\nG. What the secret dice are worth to their owner (before any roll)');
 {
-  const N = 6000;
-  let dSum = 0;
-  let dBig = 0;
-  let n = 0;
-  for (let k = 0; k < N; k++) {
+  const diffs: number[] = [];
+  for (let k = 0; k < 600; k++) {
     const h = deal();
-    // honest: seat 0 plays the house rule; throw: seat 0 hits until it busts
-    const honest = play(h).pay[0] / 100;
-    const thrown = play(h, { 0: (c) => handTotal(c).total <= 21 }).pay[0] / 100;
-    const d = honest - thrown;
-    dSum += d;
-    if (d > 0) dBig++;
-    n++;
+    const pub: McSeat[] = h.up.map((u) => ({ up: u, drawn: [], secret: null, active: true }));
+    const fair = winProbs(pub, ROLLS, 600, rnd);
+    const own = winProbs(pub.map((s, i) => (i === 0 ? { ...s, secret: h.secret[0] } : s)), ROLLS, 600, rnd);
+    diffs.push(Math.abs(own[0] - fair[0]));
   }
-  const dp = dSum / n;
-  console.log('\nD. Throwing (owner of a seat busts it on purpose vs plays the house rule), %d hands', N);
-  console.log(`   throwing cuts the seat's win chance by ${pct(dp)} on average (from the deal); it changes the outcome in ${pct(dBig / n)} of hands`);
-  console.log('   A throw gains (100 x short - bonus) x (drop in win chance). Expected gain per hand at the deal:');
-  const shorts = [1, 2, 3, 4, 6, 10];
-  console.log('   bonus  ' + shorts.map((q) => `short ${q}`.padStart(9)).join(''));
-  for (const bonus of [0, 100, 200, 300, 500]) {
-    console.log(`   $${String(bonus).padEnd(5)}` + shorts.map((q) => `$${((100 * q - bonus) * dp).toFixed(0)}`.padStart(9)).join(''));
-  }
-  console.log('   Throwing pays exactly when short > bonus/100: with $300 (Block 2) it loses at a short of 1-2, breaks even at 3, pays from 4 up.');
+  const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+  console.log(`  owner's estimate differs from the public one by ${mean.toFixed(1)} points on average; 10+ points on ${pct(diffs.filter((d) => d >= 10).length / diffs.length)} of seats`);
 }

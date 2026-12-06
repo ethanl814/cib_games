@@ -1,4 +1,4 @@
-import { parseCard, winProbs, type McSeat } from '../../server/games/throw/engine.js';
+import { winProbs, type McSeat } from '../../server/games/throw/engine.js';
 import type { Bot } from '../botlib.js';
 import type { GameBot } from './index.js';
 
@@ -6,11 +6,12 @@ const STRATEGIES = ['fair', 'taker', 'thrower', 'random'] as const;
 type Strategy = (typeof STRATEGIES)[number];
 
 /**
- * fair: estimates every seat's win chance from what it can see (its own hidden card included) and
+ * fair: estimates every seat's win chance from what it can see (its own secret dice included) and
  * quotes two seats at a time around that estimate. taker: only trades when a price is far from its
- * estimate. thrower: when allowed to short its own seat and its hand is weak, sells its own seat and
- * then hits until it busts. random: occasional orders near its estimate. All hit below 17 otherwise.
- * Each bot acts at most every ~2.5 s, and only within its limits.
+ * estimate. thrower: when allowed to short its own seat and its seat looks weak, sells its own seat
+ * and then sinks it by stopping on a low total. random: occasional orders near its estimate.
+ * As owners they roll while behind the best face-up total + 7 (more boldly with a secret pair), and
+ * stop once bust. Each bot acts at most every ~2.5 s, and only within its limits.
  */
 export const throwBot: GameBot = {
   strategies: STRATEGIES,
@@ -22,9 +23,7 @@ export const throwBot: GameBot = {
       const key = `${roundId}:${g.hand}:${g.drawRound}`;
       if (bot.memory.decided !== key) {
         bot.memory.decided = key;
-        const me = g.seats[g.mySeat];
-        let choice: 'hit' | 'stand' = (me.total ?? 21) < 17 ? 'hit' : 'stand';
-        if (strat === 'thrower' && me.myPos < 0) choice = 'hit';
+        const choice = ownerChoice(g, strat);
         bot.later(() => void bot.action({ type: 'decide', choice }));
       }
     }
@@ -48,14 +47,23 @@ export const throwBot: GameBot = {
   },
 };
 
+/** Roll or stop for this bot's own seat. */
+export function ownerChoice(g: any, strat: string): 'roll' | 'stop' {
+  const me = g.seats[g.mySeat];
+  if (me.busted) return 'stop';
+  const total = me.total ?? 0;
+  // sinking your own seat: stop low
+  if (strat === 'thrower' && me.myPos < 0) return 'stop';
+  const pair = me.hidden && me.hidden[0] === me.hidden[1];
+  const others = g.seats.filter((s: any) => s.index !== g.mySeat);
+  const target = Math.max(...others.map((s: any) => s.showing + 7));
+  return total < (pair ? Math.max(target, 15) : Math.min(target, 16)) ? 'roll' : 'stop';
+}
+
 /** Win chance per seat (x100) from this player's point of view. */
 export function estimate(g: any, sims = 300): number[] {
-  const seats: McSeat[] = g.seats.map((s: any) => ({
-    known: [s.up, ...s.drawn, ...(s.hidden ?? [])].map(parseCard),
-    unknown: s.hidden ? 0 : g.rules.hiddenCards,
-    active: s.active,
-  }));
-  return winProbs(seats, g.maxDraws - g.drawRound, sims, Math.random);
+  const seats: McSeat[] = g.seats.map((s: any) => ({ up: s.up, drawn: s.drawn, secret: s.hidden ?? null, active: s.active }));
+  return winProbs(seats, g.maxDraws - g.drawRound, sims, Math.random, g.rules.houseRollBelow);
 }
 
 const clamp = (p: number) => Math.max(1, Math.min(99, Math.round(p)));

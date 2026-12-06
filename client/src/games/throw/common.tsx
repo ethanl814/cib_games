@@ -6,32 +6,50 @@ export type ThrowScreenView = ReturnType<typeof screenView>;
 export type ThrowHostView = ReturnType<typeof hostView>;
 export type ThrowRules = ThrowPlayerView['rules'];
 
-const SUIT: Record<string, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
-/** A playing card from its code ("10H", "AS"); `back` draws a face-down card. */
-export function Card({ code, back = false, size = 'md', dim = false }: { code?: string | null; back?: boolean; size?: 'sm' | 'md' | 'lg'; dim?: boolean }) {
-  if (back || !code) return <span className={cx('throw-card', 'back', size)} aria-label="hidden card" />;
-  const suit = code.slice(-1);
-  const rank = code.slice(0, -1);
+/** One die. `value` null draws a face-down die ("?"). `secret` tints the owner's own secret dice. */
+export function Die({ value, size = 'md', secret = false, bust = false, dim = false }: { value: number | null; size?: 'sm' | 'md' | 'lg'; secret?: boolean; bust?: boolean; dim?: boolean }) {
+  if (value === null) {
+    return (
+      <span className={cx('die', 'hidden', size)} aria-label="secret die">
+        ?
+      </span>
+    );
+  }
+  const on = PIPS[value] ?? [];
   return (
-    <span className={cx('throw-card', size, (suit === 'H' || suit === 'D') && 'red', dim && 'dim')} data-card={code}>
-      {rank}
-      <span className="s">{SUIT[suit]}</span>
+    <span className={cx('die', size, secret && 'secret', bust && 'bust', dim && 'dim')} data-die={value} aria-label={`die showing ${value}`} title={bust ? `${value}: matched a secret die, so this seat is bust` : String(value)}>
+      {Array.from({ length: 9 }, (_, i) => (
+        <span key={i} className={cx('pip', on.includes(i) && 'on')} />
+      ))}
     </span>
   );
 }
 
-/** Up card + drawn cards, with the hidden cards face up only if known. */
-export function SeatCards({ hidden, hiddenCount, up, drawn, size = 'md' }: { hidden: string[] | null; hiddenCount: number; up: string; drawn: string[]; size?: 'sm' | 'md' | 'lg' }) {
+/**
+ * A seat's dice: the two secret dice (face up only if you may see them), then the face-up starting
+ * die, then every die rolled since. Rolled dice that matched a secret die are marked (only visible
+ * when the secret dice are).
+ */
+export function SeatDice({ hidden, secretCount = 2, up, drawn, size = 'md' }: { hidden: number[] | null; secretCount?: number; up: number; drawn: number[]; size?: 'sm' | 'md' | 'lg' }) {
   return (
-    <span className="throw-cards">
-      {hidden ? hidden.map((c) => <Card key={c} code={c} size={size} />) : Array.from({ length: hiddenCount }, (_, i) => <Card key={`b${i}`} back size={size} />)}
-      <Card code={up} size={size} />
-      {drawn.map((c) => (
-        <Card key={c} code={c} size={size} />
+    <span className="throw-dice">
+      <span className="throw-secret" title={hidden ? 'Secret dice: only this seat’s owner sees them' : 'Secret dice: only the owner knows them'}>
+        {hidden ? hidden.map((d, i) => <Die key={`s${i}`} value={d} size={size} secret />) : Array.from({ length: secretCount }, (_, i) => <Die key={`s${i}`} value={null} size={size} />)}
+      </span>
+      <Die value={up} size={size} />
+      {drawn.map((d, i) => (
+        <Die key={`d${i}`} value={d} size={size} bust={!!hidden && hidden.includes(d)} />
       ))}
     </span>
   );
+}
+
+/** "a 2 or a 5" / "a 4": the rolled numbers that would bust a seat with these secret dice. */
+export function bustFaces(hidden: number[]): string {
+  const u = [...new Set(hidden)].sort((a, b) => a - b);
+  return u.length === 1 ? `a ${u[0]}` : `a ${u[0]} or a ${u[1]}`;
 }
 
 export function seatName(i: number): string {
@@ -67,14 +85,18 @@ export function RulesText({ rules }: { rules: ThrowRules }) {
   return (
     <ul className="small" style={{ paddingLeft: 18, margin: 0 }}>
       <li>
-        Each seat is a blackjack hand: a face-down card only its owner sees, plus a face-up card. Closest to 21 without going over wins; if everyone busts, the lowest total wins; ties split.
+        Each seat has <b>two secret dice</b> (only its owner sees them) and one face-up die. Its total is all its dice added up. <b>Highest total wins</b>; ties split.
+      </li>
+      <li>
+        In each of {rules.maxDraws} roll rounds, owners choose <b>Roll</b> (one more die, face up) or <b>Stop</b> (done for this hand). No choice = roll while under {rules.houseRollBelow}.
+      </li>
+      <li>
+        <b>Bust:</b> a rolled die that matches either of your secret dice busts your seat, and a bust seat can&apos;t win (unless every seat busts; then the highest total wins).{' '}
+        {rules.announceBusts ? 'Busts are announced.' : <b>Only the owner knows.</b>}
+        {rules.announceBusts ? '' : ' A bust seat looks like any other and can even keep rolling.'}
       </li>
       <li>
         Everyone trades <b>&ldquo;Seat k wins&rdquo;</b> contracts that pay <b>$100</b> if that seat wins. Prices are 1–99. The prices of all seats should add up to about 100.
-      </li>
-      <li>
-        You own one seat and <b>you</b> decide when it hits. Each draw round owners choose Hit or Stand (no choice = hit below 17). New cards land face up. Busts are {rules.announceBusts ? 'announced.' : <b>not announced</b>}
-        {rules.announceBusts ? '' : ': a busted seat just looks like it stood.'}
       </li>
       <li>
         Limits: ±{rules.maxPosition} contracts per seat (resting orders count), {rules.maxOrderQty} per order.{' '}
@@ -88,17 +110,17 @@ export function RulesText({ rules }: { rules: ThrowRules }) {
       </li>
       {rules.ownerBonus > 0 && (
         <li>
-          If your seat wins you get a <b>${rules.ownerBonus}</b> owner bonus. (So throwing your seat only pays if you&apos;re short more than {Math.floor(rules.ownerBonus / 100)} of it.)
+          If your seat wins you get a <b>${rules.ownerBonus}</b> owner bonus. (So sinking your own seat only pays if you&apos;re short more than {Math.floor(rules.ownerBonus / 100)} of it.)
         </li>
       )}
       {rules.form4 === 'phase' && <li>Form 4: after every trading window, every owner&apos;s position in their own seat is published.</li>}
-      {rules.houseMM && <li>The house market maker quotes every seat from the face-up cards only. It doesn&apos;t know what owners know.</li>}
+      {rules.houseMM && <li>The house market maker quotes every seat from the face-up dice only. It doesn&apos;t know anyone&apos;s secret dice.</li>}
       <li>
-        At the end of each hand all cards are revealed, along with each owner&apos;s position in their own seat.{' '}
+        At the end of each hand all dice are revealed, along with each owner&apos;s position in their own seat.{' '}
         {rules.dealMode === 'duplicate' ? (
-          <>Every table is dealt the same cards; your score is your P&amp;L compared with the players who held the same seat at the other tables.</>
+          <>Every table gets the same dice; your score is your P&amp;L compared with the players who held the same seat at the other tables.</>
         ) : (
-          <>Each table has its own deck. Your score is your P&amp;L.</>
+          <>Each table rolls its own dice. Your score is your P&amp;L.</>
         )}
       </li>
     </ul>

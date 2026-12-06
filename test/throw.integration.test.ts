@@ -36,24 +36,20 @@ async function advanceUntil(cond: () => boolean, pauseMs = 250, max = 60) {
   await waitFor(cond, 3000, 'advanceUntil condition');
 }
 
-/**
- * Card codes a player must NOT see right now: at their own table, other seats' hidden cards and the
- * undrawn draw piles. (A player's view only covers their own table.)
- */
-function forbiddenFor(pid: string): string[] {
-  const t = game().tables.find((x: any) => x.humans.some((h: any) => h.id === pid));
-  const out: string[] = [];
-  for (const s of t.seats) {
-    if (s.owner?.id !== pid) out.push(...s.hidden);
-    out.push(...s.pile);
+/** A player's view may show their own secret dice only: nobody else's, no upcoming rolls, no busts. */
+function assertPrivate(pid: string, v: any) {
+  expect(JSON.stringify(v)).not.toMatch(/"(deal|piles|pile|moves)"/);
+  for (const seat of v.seats) {
+    if (seat.mine) {
+      expect(seat.hidden).toHaveLength(2);
+      continue;
+    }
+    expect(seat.hidden).toBeNull();
+    expect(seat.total).toBeNull();
+    expect(seat.busted).toBeNull();
   }
-  return out;
-}
-
-/** What the projector must not show for table `ti`: its hidden cards and undrawn pile cards. */
-function forbiddenForScreen(ti: number): string[] {
-  const t = game().tables[ti];
-  return t.seats.flatMap((s: any) => [...s.hidden, ...s.pile]);
+  expect(v.seats.filter((x: any) => x.mine)).toHaveLength(1);
+  expect(v.seats.find((x: any) => x.mine).owner.id).toBe(pid);
 }
 
 describe('Throw with 15 players', () => {
@@ -69,22 +65,16 @@ describe('Throw with 15 players', () => {
     expect(host().view.draft.lineup.groups).toHaveLength(3);
   });
 
-  it('plays a hand: bots trade, owners decide, hidden cards stay private, settlement is zero-sum', async () => {
+  it('plays a hand: bots trade, owners decide, secret dice stay private, settlement is zero-sum', async () => {
     expect((await host().cmd('round.start', { begin: true })).ok).toBe(true);
     await waitFor(() => bots.every((b) => (b.view?.game as any)?.type === 'throw'), 3000, 'bots see the game');
     await sleep(3500); // let bots quote and trade in the opening window
 
     // privacy check in the middle of the opening trade
-    for (const b of bots) {
-      const json = JSON.stringify(b.view!.game);
-      for (const code of forbiddenFor(b.playerId!)) expect(json).not.toContain(`"${code}"`);
-    }
+    for (const b of bots) assertPrivate(b.playerId!, b.view!.game);
     await waitFor(() => !!screen.view?.game, 2000, 'screen view');
-    // each table has its own deck, so check each table's part of the projector view separately
-    screen.view.game.tables.forEach((tv: any, ti: number) => {
-      const sjson = JSON.stringify(tv);
-      for (const code of forbiddenForScreen(ti)) expect(sjson).not.toContain(`"${code}"`);
-    });
+    expect(JSON.stringify(screen.view.game)).not.toMatch(/"(deal|piles|pile|moves)"/);
+    for (const tv of screen.view.game.tables) for (const seat of tv.seats) expect(seat.hidden).toBeNull();
 
     // bots trade at random moments: wait (bounded) for the first trade rather than assume one by now
     const trades = () => game().tables.reduce((a: number, t: any) => a + t.tape.length, 0);
@@ -98,7 +88,7 @@ describe('Throw with 15 players', () => {
       expect(Math.abs(total - bonus)).toBeLessThan(0.06);
       expect(t.result.pay.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(100, 6);
     }
-    // after the reveal everyone at a table sees all its hidden cards (once the broadcast reaches them)
+    // after the reveal everyone at a table sees all its secret dice (once the broadcast reaches them)
     await waitFor(() => !!(bots[0].view?.game as any)?.result, 5000, 'reveal reaches the player');
     const v = bots[0].view!.game as any;
     expect(v.result).not.toBeNull();

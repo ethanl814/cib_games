@@ -1,12 +1,12 @@
 import { Countdown } from '../../components/common';
 import { cx, money, pnlClass } from '../../util';
-import { ProbBar, SeatCards, type ThrowScreenView, ownText, seatName } from './common';
+import { ProbBar, SeatDice, type ThrowScreenView, ownText, seatName } from './common';
 
 export function ThrowScreen({ g, label, practice }: { g: ThrowScreenView; label: string; practice: boolean }) {
   const finished = g.status === 'finished';
   // up to 3 tables: one per row with big cards; 4+: two columns
   const cols = g.tables.length > 3 ? 2 : 1;
-  const cardSize = cols === 1 ? 'md' : 'sm';
+  const cardSize = cols === 1 ? 'lg' : 'md';
   const dup = g.rules.dealMode === 'duplicate';
   return (
     <>
@@ -89,7 +89,7 @@ export function ThrowScreen({ g, label, practice }: { g: ThrowScreenView; label:
                           {thrown && <span className="throw-badge">THROWN?</span>}
                         </div>
                         <div className="small muted throw-owner">{s.ownerName ?? 'House'}</div>
-                        <SeatCards hidden={s.hidden} hiddenCount={g.rules.hiddenCards} up={s.up} drawn={s.drawn} size={cardSize} />
+                        <SeatDice hidden={s.hidden} secretCount={g.rules.secretDice} up={s.up} drawn={s.drawn} size={cardSize} />
                         <div className="small">
                           {s.total !== null ? (
                             <b>
@@ -98,8 +98,8 @@ export function ThrowScreen({ g, label, practice }: { g: ThrowScreenView; label:
                             </b>
                           ) : (
                             <span className="muted">
-                              showing {s.showing}
-                              {s.active ? '' : ' · done'}
+                              face-up {s.showing} + 2 secret
+                              {s.active ? '' : ' · stopped'}
                             </span>
                           )}
                         </div>

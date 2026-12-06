@@ -2,14 +2,14 @@ import { useState } from 'react';
 import type { Ack } from '../../../../shared/types';
 import { Countdown } from '../../components/common';
 import { cx, money, pnlClass } from '../../util';
-import { Card, type ThrowHostView, seatName, signed } from './common';
+import { Die, type ThrowHostView, seatName, signed } from './common';
 
 type HostCmd = (cmd: string, args?: unknown) => Promise<Ack>;
 
 const PHASES: { key: string; label: string; setting: 'tradeSeconds' | 'decideSeconds' | 'drawTradeSeconds' | 'revealSeconds' }[] = [
   { key: 'trade', label: 'Opening', setting: 'tradeSeconds' },
   { key: 'decide', label: 'Decide', setting: 'decideSeconds' },
-  { key: 'drawTrade', label: 'After draw', setting: 'drawTradeSeconds' },
+  { key: 'drawTrade', label: 'After roll', setting: 'drawTradeSeconds' },
   { key: 'reveal', label: 'Reveal', setting: 'revealSeconds' },
 ];
 
@@ -74,13 +74,13 @@ export function ThrowHost({ g, cmd, connected }: { g: ThrowHostView; cmd: HostCm
                 <tr>
                   <th>Seat</th>
                   <th>Owner</th>
-                  <th>Cards (hidden | up · drawn)</th>
+                  <th>Dice (secret | face-up · rolled)</th>
                   <th className="r">Total</th>
                   <th>State</th>
                   <th className="r">Fair</th>
                   <th className="r">Bid / ask</th>
                   <th className="r">Last</th>
-                  <th>Next in pile</th>
+                  <th>Next rolls</th>
                 </tr>
               </thead>
               <tbody>
@@ -99,18 +99,18 @@ export function ThrowHost({ g, cmd, connected }: { g: ThrowHostView; cmd: HostCm
                     </td>
                     <td>
                       <span data-hidden={`${t.label}-${s.index}`}>
-                        {s.hidden.map((c) => (
-                          <Card key={c} code={c} size="sm" />
+                        {s.hidden.map((d, k) => (
+                          <Die key={k} value={d} size="sm" secret />
                         ))}
                       </span>{' '}
-                      | <Card code={s.up} size="sm" />
-                      {s.drawn.map((c) => (
-                        <Card key={c} code={c} size="sm" />
+                      | <Die value={s.up} size="sm" />
+                      {s.drawn.map((d, k) => (
+                        <Die key={k} value={d} size="sm" bust={s.hidden.includes(d)} />
                       ))}
                     </td>
                     <td className="r num">{s.total}</td>
                     <td className="small">
-                      {s.busted ? <span className="neg">bust</span> : s.active ? 'live' : 'stood'}
+                      {s.busted ? <span className="neg">bust</span> : s.active ? 'live' : 'stopped'}
                       {s.decision ? ` · chose ${s.decision}` : ''}
                     </td>
                     <td className="r num">{s.fair}</td>

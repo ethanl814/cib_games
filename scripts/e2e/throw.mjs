@@ -1,6 +1,6 @@
 // Throw in real browsers: join through the UI, host edits a setting and starts the tutorial, players
 // cross orders through the order-entry UI so real trades happen, owners press Hit/Stand, a player
-// reloads mid-hand, a DOM check that nobody's page shows another seat's hidden card, the settlement
+// reloads mid-hand, a DOM check that nobody's page shows another seat's secret dice, the settlement
 // reveal on players and projector, then a scored Block 2 round with an owner shorting their own seat.
 
 export async function run(ctx) {
@@ -14,7 +14,7 @@ export async function run(ctx) {
   step('host picks the Throw tutorial and edits a setting in the form');
   const host = await ctx.openHost();
   await host.getByText(`${N} online / ${N}`).waitFor();
-  const throwCard = host.locator('.panel .panel').filter({ hasText: 'The card game' });
+  const throwCard = host.locator('.panel .panel').filter({ hasText: 'The dice game' });
   await throwCard.getByRole('button', { name: 'Tutorial (practice)' }).click();
   await host.getByText('Next round: Throw').waitFor();
   await host.getByText(/All settings/).click();
@@ -82,33 +82,27 @@ export async function run(ctx) {
   const ownSell = col(A, A.mySeat).getByRole('button', { name: /^Sell/ });
   if (await ownSell.isEnabled()) throw new Error('own-seat sell should be disabled when ownShortLimit is 0');
 
-  step('DOM privacy: no player page shows another seat’s hidden card');
-  const hidden = await host.evaluate(() =>
-    Object.fromEntries([...document.querySelectorAll('[data-hidden]')].map((el) => [el.getAttribute('data-hidden'), [...el.querySelectorAll('[data-card]')].map((c) => c.getAttribute('data-card'))])),
-  );
+  step('DOM privacy: every player sees their own two secret dice and nobody else’s');
   for (const x of info) {
-    const codes = await x.p.evaluate(() => [...document.querySelectorAll('[data-card]')].map((c) => c.getAttribute('data-card')));
-    for (let s = 0; s < 5; s++) {
-      const theirs = hidden[`${x.table}-${s}`] ?? [];
-      for (const c of theirs) {
-        const visible = codes.includes(c);
-        if (s === x.mySeat && !visible) throw new Error(`player can't see their own hidden card ${c}`);
-        if (s !== x.mySeat && visible) throw new Error(`player at table ${x.table} sees seat ${s + 1}'s hidden card ${c}`);
-      }
-    }
-    const backs = await x.p.locator('.throw-seat:not(.mine) .throw-card.back').count();
-    if (backs !== 4) throw new Error(`expected 4 face-down cards on other seats, saw ${backs}`);
+    const mine = await x.p.locator('.throw-seat.mine .die.secret').count();
+    if (mine !== 2) throw new Error(`player should see their own 2 secret dice, saw ${mine}`);
+    const leaked = await x.p.locator('.throw-seat:not(.mine) .die.secret').count();
+    if (leaked) throw new Error(`player at table ${x.table} sees another seat's secret dice`);
+    const backs = await x.p.locator('.throw-seat:not(.mine) .die.hidden').count();
+    if (backs !== 8) throw new Error(`expected 8 face-down secret dice on the other 4 seats, saw ${backs}`);
   }
+  if (await screen.locator('.die.secret').count()) throw new Error('the projector shows secret dice before the reveal');
 
-  step('decide: owners press Hit or Stand');
+  step('decide: owners press Roll or Stop');
   await host.getByRole('button', { name: /Next phase now/ }).click();
   await Promise.all(players.map((p) => p.locator('.throw-decide').waitFor()));
   let pressed = 0;
   for (const [i, x] of info.entries()) {
-    const hit = x.p.getByRole('button', { name: 'HIT', exact: true });
-    if (await hit.count()) {
-      await x.p.getByRole('button', { name: i % 2 ? 'STAND' : 'HIT', exact: true }).click();
-      await x.p.getByText(/You chose (HIT|STAND)/).waitFor();
+    const roll = x.p.getByRole('button', { name: 'ROLL', exact: true });
+    if (await roll.count()) {
+      await x.p.getByText(/Rolling busts you on a \d/).waitFor();
+      await x.p.getByRole('button', { name: i % 2 ? 'STOP' : 'ROLL', exact: true }).click();
+      await x.p.getByText(/You chose (ROLL|STOP)/).waitFor();
       pressed++;
     }
   }
@@ -127,7 +121,7 @@ export async function run(ctx) {
   }
   await players[0].locator('.throw-reveal').waitFor();
   await screen.locator('.throw-screen-seat.winner').first().waitFor();
-  if (await players[0].locator('.throw-seat:not(.mine) .throw-card.back').count()) throw new Error('cards still face down after the reveal');
+  if (await players[0].locator('.throw-seat:not(.mine) .die.hidden').count()) throw new Error('dice still face down after the reveal');
   await host.waitForTimeout(300);
   await shot(players[0], 'player-3-reveal', false);
   await shot(screen, 'screen-2-reveal', false);
@@ -145,10 +139,10 @@ export async function run(ctx) {
   await shot(screen, 'screen-3-leaderboard', false);
 
   step('Block 2: an owner shorts their own seat through the UI');
-  await host.locator('.panel .panel').filter({ hasText: 'The card game' }).getByRole('button', { name: 'Block 2: Throwing allowed' }).click();
+  await host.locator('.panel .panel').filter({ hasText: 'The dice game' }).getByRole('button', { name: 'Block 2: Throwing allowed' }).click();
   await host.getByRole('button', { name: /Start round/ }).click();
   await ctx.begin(host);
-  await Promise.all(players.map((p) => p.getByText(/Hand 1\/3/).first().waitFor()));
+  await Promise.all(players.map((p) => p.getByText(/Hand 1\/2/).first().waitFor()));
   const owner = info[0];
   const ownCol = owner.p.locator('.throw-seat.mine');
   const ownSeat = Number(await ownCol.getAttribute('data-seat'));
@@ -159,23 +153,26 @@ export async function run(ctx) {
   if (err) throw new Error('own-seat offer was rejected in Block 2: ' + (await owner.p.locator('.banner.bad').innerText()));
   await shot(owner.p, 'player-4-block2', false);
 
-  step('the owner sells their own seat into the bid, then hits every round (a throw)');
+  step('the owner sells their own seat into the bid, then sinks it by stopping at once (a throw)');
   const sellOwn = ownCol.getByRole('button', { name: /^Sell at \d+$/ });
   if (await sellOwn.isEnabled()) await sellOwn.click();
   await owner.p.waitForTimeout(300);
   const ownPosText = await ownCol.locator('.throw-ladder .mid').innerText();
   for (let k = 0; k < 12; k++) {
     if (await owner.p.locator('.throw-reveal').count()) break;
-    const hit = owner.p.getByRole('button', { name: 'HIT', exact: true });
-    if (await hit.count()) await hit.click();
+    const stop = owner.p.getByRole('button', { name: 'STOP', exact: true });
+    if (await stop.count()) await stop.click();
     await host.getByRole('button', { name: /Next phase now/ }).click();
     await host.waitForTimeout(250);
   }
   await owner.p.locator('.throw-reveal').waitFor();
   const revealSeat = owner.p.locator('.throw-reveal-seat').nth(ownSeat);
-  const busted = (await revealSeat.innerText()).includes('bust');
-  const short = /you -\d/.test(ownPosText);
-  if (busted && short) {
+  const revealText = await revealSeat.innerText();
+  const total = Number((revealText.match(/→ (\d+)/) ?? [])[1]);
+  const won = (await revealSeat.getAttribute('class')).includes('winner');
+  const short = /you hold -\d/.test(ownPosText);
+  // stopped at once on its starting total: below the house line, short, and lost = a throw
+  if (short && !won && total < 14) {
     // the projector must flag it unmistakably
     await screen.locator('.throw-badge', { hasText: 'THROWN?' }).first().waitFor();
     await owner.p.locator('.throw-badge', { hasText: 'THROWN?' }).first().waitFor();
@@ -183,7 +180,7 @@ export async function run(ctx) {
     await shot(screen, 'screen-5-thrown', false);
     step('THROWN? badge shown on the projector and the player reveal');
   } else {
-    step(`no throw this time (short: ${short}, busted: ${busted}); badge check skipped`);
+    step(`no throw this time (short: ${short}, total: ${total}, won: ${won}); badge check skipped`);
   }
   for (let k = 0; k < 30; k++) {
     if (await host.getByText('Start a round').count()) break;

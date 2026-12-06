@@ -1,9 +1,11 @@
-// Throw: a card game you can trade, where the owner of each seat controls its draws.
+// Throw: a dice game you can trade, where the owner of each seat controls its rolls.
 //
-// Tables of 4-6 seats play a blackjack-style hand (closest to 21 wins). Everyone trades contracts
-// "Seat k wins" (pays 100) on a live order book. You own one seat: you see its hidden cards and you
-// decide when it hits, so if you're short your own seat you can deliberately bust it ("throw").
-// Each table has its own deck by default; an optional duplicate mode deals every table the same cards.
+// Tables of 4-6 seats each play one hand. Every seat has two secret dice (only its owner sees them)
+// and one face-up die. In each roll round the owner chooses Roll (one more die, face up) or Stop.
+// A rolled die that matches either secret die busts the seat, and only the owner knows. The highest
+// total among seats that didn't bust wins. Everyone trades contracts "Seat k wins" (pays 100) on a
+// live order book, so if you're short your own seat you can roll until it busts ("throw").
+// Each table rolls its own dice by default; an optional duplicate mode gives every table the same dice.
 // See docs/games/throw.md for the rules as players see them.
 
 import type { Lineup, PlayerId, PlayerResult } from '../../../shared/types.js';
@@ -13,8 +15,8 @@ import { type RngState, makeRng, rand, shuffle } from '../../rng.js';
 
 export type Form4Mode = 'off' | 'phase';
 /**
- * separate: every table gets its own shuffle (default). duplicate: every table gets the same cards;
- * fairer scoring, but players at different tables can compare hidden cards, so use it only when
+ * separate: every table rolls its own dice (default). duplicate: every table gets the same dice;
+ * fairer scoring, but players at different tables can compare secret dice, so use it only when
  * tables can't talk to each other.
  */
 export type DealMode = 'separate' | 'duplicate';
@@ -22,13 +24,14 @@ export type DealMode = 'separate' | 'duplicate';
 export interface ThrowSettings {
   seats: number;
   hands: number;
-  hiddenCards: number;
   dealMode: DealMode;
   tradeSeconds: number;
   decideSeconds: number;
   drawTradeSeconds: number;
   revealSeconds: number;
   maxDraws: number;
+  /** House seats (and owners who don't choose) roll while their total is below this. */
+  houseRollBelow: number;
   maxPosition: number;
   maxOrderQty: number;
   ownShortLimit: number;
@@ -44,14 +47,14 @@ export interface ThrowSettings {
 
 export const DEFAULT_SETTINGS: ThrowSettings = {
   seats: 5,
-  hands: 3,
-  hiddenCards: 1,
+  hands: 2,
   dealMode: 'separate',
-  tradeSeconds: 60,
-  decideSeconds: 12,
-  drawTradeSeconds: 20,
-  revealSeconds: 12,
+  tradeSeconds: 90,
+  decideSeconds: 25,
+  drawTradeSeconds: 35,
+  revealSeconds: 15,
   maxDraws: 3,
+  houseRollBelow: 14,
   maxPosition: 10,
   maxOrderQty: 5,
   ownShortLimit: 0,
@@ -79,13 +82,13 @@ export function normalizeSettings(raw: Record<string, unknown>): ThrowSettings {
   const out: ThrowSettings = {
     seats: num('seats', 4, 6),
     hands: num('hands', 1, 20),
-    hiddenCards: num('hiddenCards', 1, 2),
     dealMode: s.dealMode === 'duplicate' ? 'duplicate' : 'separate',
     tradeSeconds: num('tradeSeconds', 5, 300),
     decideSeconds: num('decideSeconds', 3, 120),
     drawTradeSeconds: num('drawTradeSeconds', 3, 300),
     revealSeconds: num('revealSeconds', 3, 120),
     maxDraws: num('maxDraws', 1, 4),
+    houseRollBelow: num('houseRollBelow', 4, 36),
     maxPosition: num('maxPosition', 1, 100),
     maxOrderQty: num('maxOrderQty', 1, 100),
     ownShortLimit: num('ownShortLimit', 0, 100),
@@ -100,65 +103,44 @@ export function normalizeSettings(raw: Record<string, unknown>): ThrowSettings {
   };
   out.ownShortLimit = Math.min(out.ownShortLimit, out.maxPosition);
   out.maxOrderQty = Math.min(out.maxOrderQty, out.maxPosition);
-  // every seat needs its starting cards plus its draw pile from one 52-card deck
-  out.maxDraws = Math.min(out.maxDraws, Math.floor(52 / out.seats) - 1 - out.hiddenCards);
   return out;
 }
 
-// ---------------------------------------------------------------- cards
+// ---------------------------------------------------------------- dice
 
-// A card is 0..51: rank = c % 13 (0 = A, 1..8 = 2..9, 9 = 10, 10 = J, 11 = Q, 12 = K), suit = c / 13.
-const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const SUITS = ['S', 'H', 'D', 'C'];
+/** Each seat has this many secret dice. */
+export const SECRET_DICE = 2;
 
-export function cardValue(c: number): number {
-  const r = c % 13;
-  return r === 0 ? 1 : r >= 9 ? 10 : r + 1;
+export function rollDie(rnd: () => number): number {
+  return 1 + Math.floor(rnd() * 6);
 }
 
-/** "AS", "10H", "KD": what views carry. Each code is unique within a deck. */
-export function cardCode(c: number): string {
-  return RANKS[c % 13] + SUITS[Math.floor(c / 13)];
+export function sum(dice: number[]): number {
+  let t = 0;
+  for (const d of dice) t += d;
+  return t;
 }
 
-export function parseCard(code: string): number {
-  const suit = SUITS.indexOf(code.slice(-1));
-  const rank = RANKS.indexOf(code.slice(0, -1));
-  if (suit < 0 || rank < 0) throw new Error(`bad card ${code}`);
-  return suit * 13 + rank;
+/** A rolled die busts the seat if it matches either secret die. (The starting face-up die never does.) */
+export function bustsOn(secret: number[], rolled: number): boolean {
+  return secret.includes(rolled);
 }
 
-/** Best blackjack total (aces count 11 when that doesn't bust). */
-export function handTotal(cards: number[]): { total: number; soft: boolean } {
-  let sum = 0;
-  let aces = 0;
-  for (const c of cards) {
-    sum += cardValue(c);
-    if (c % 13 === 0) aces++;
-  }
-  if (aces > 0 && sum + 10 <= 21) return { total: sum + 10, soft: true };
-  return { total: sum, soft: false };
-}
-
-/** The house rule: hit while the total is under 17; stand on any 17 (soft or hard). */
-export function houseWantsHit(cards: number[]): boolean {
-  return handTotal(cards).total < 17;
+/** The house rule (house seats, and owners who don't choose): roll while the total is below the line. */
+export function houseWantsRoll(total: number, below: number): boolean {
+  return total < below;
 }
 
 /**
- * Winners: highest total <= 21. If everyone busts, the lowest total wins. Ties share.
- * Returns the payout per contract for each seat (sums to 100).
+ * Winners: the highest total among seats that didn't bust. If every seat busted, the highest total
+ * overall. Ties share. Returns the payout per contract for each seat (sums to 100).
  */
-export function payouts(totals: number[]): { winners: number[]; pay: number[] } {
-  const alive = totals.map((t, i) => [t, i] as const).filter(([t]) => t <= 21);
-  let winners: number[];
-  if (alive.length > 0) {
-    const best = Math.max(...alive.map(([t]) => t));
-    winners = alive.filter(([t]) => t === best).map(([, i]) => i);
-  } else {
-    const low = Math.min(...totals);
-    winners = totals.map((t, i) => [t, i] as const).filter(([t]) => t === low).map(([, i]) => i);
-  }
+export function payouts(totals: number[], busted: boolean[]): { winners: number[]; pay: number[] } {
+  const idx = totals.map((_, i) => i);
+  const alive = idx.filter((i) => !busted[i]);
+  const pool = alive.length > 0 ? alive : idx;
+  const best = Math.max(...pool.map((i) => totals[i]));
+  const winners = pool.filter((i) => totals[i] === best);
   const pay = totals.map((_, i) => (winners.includes(i) ? 100 / winners.length : 0));
   return { winners, pay };
 }
@@ -166,65 +148,67 @@ export function payouts(totals: number[]): { winners: number[]; pay: number[] } 
 // ---------------------------------------------------------------- Monte Carlo fair value
 
 export interface McSeat {
-  /** Cards whose identity is known (up card, drawn cards, and the hidden cards if known). */
-  known: number[];
-  /** How many of this seat's cards are still unknown (its hidden cards, if we can't see them). */
-  unknown: number;
-  /** Can this seat still draw? (Simulated with the house rule.) */
+  up: number;
+  /** Dice rolled so far, in order. */
+  drawn: number[];
+  /** The secret dice if known (your own seat), else null (simulated). */
+  secret: number[] | null;
+  /** Can this seat still roll? (Simulated with the house rule.) */
   active: boolean;
 }
 
 /**
- * Win probability (x100) per seat by simulation. Unknown cards are drawn without replacement from
- * the deck minus every known card; active seats keep drawing by the house rule for up to
- * `remainingDraws` more cards. Ignores what past decisions might reveal (deliberately simple).
+ * Win probability (x100) per seat by simulation. Unknown secret dice are rolled fresh (dice are
+ * independent; a seat that keeps rolling may already be bust, so continuing tells you nothing).
+ * Active seats keep rolling by the house rule for up to `remainingRolls` more dice.
  */
-export function winProbs(seats: McSeat[], remainingDraws: number, sims: number, rnd: () => number): number[] {
-  const knownSet = new Set<number>();
-  for (const s of seats) for (const c of s.known) knownSet.add(c);
-  const pool: number[] = [];
-  for (let c = 0; c < 52; c++) if (!knownSet.has(c)) pool.push(c);
+export function winProbs(seats: McSeat[], remainingRolls: number, sims: number, rnd: () => number, rollBelow = DEFAULT_SETTINGS.houseRollBelow): number[] {
   const n = seats.length;
   const acc = new Array<number>(n).fill(0);
-  const work = pool.slice();
   const totals = new Array<number>(n);
-  const cards: number[] = [];
+  const busted = new Array<boolean>(n);
   for (let sim = 0; sim < sims; sim++) {
-    let next = 0;
-    const draw = () => {
-      const j = next + Math.floor(rnd() * (work.length - next));
-      const c = work[j];
-      work[j] = work[next];
-      work[next] = c;
-      next++;
-      return c;
-    };
     for (let i = 0; i < n; i++) {
       const s = seats[i];
-      cards.length = 0;
-      for (const c of s.known) cards.push(c);
-      for (let k = 0; k < s.unknown; k++) cards.push(draw());
-      if (s.active) {
-        for (let k = 0; k < remainingDraws && houseWantsHit(cards) && next < work.length; k++) cards.push(draw());
+      const a = s.secret ? s.secret[0] : rollDie(rnd);
+      const b = s.secret ? s.secret[1] : rollDie(rnd);
+      let total = a + b + s.up;
+      let bust = false;
+      for (const d of s.drawn) {
+        total += d;
+        if (d === a || d === b) bust = true;
       }
-      totals[i] = handTotal(cards).total;
+      if (s.active) {
+        for (let k = 0; k < remainingRolls && houseWantsRoll(total, rollBelow); k++) {
+          const d = rollDie(rnd);
+          total += d;
+          if (d === a || d === b) bust = true;
+        }
+      }
+      totals[i] = total;
+      busted[i] = bust;
     }
-    const { pay } = payouts(totals);
+    const { pay } = payouts(totals, busted);
     for (let i = 0; i < n; i++) acc[i] += pay[i];
   }
-  return acc.map((a) => a / sims);
+  return acc.map((x) => x / sims);
 }
 
 // ---------------------------------------------------------------- state
 
 export interface SeatState {
   owner: PlayerId | null;
+  /** Dice rolled so far this hand. */
   drawn: number[];
+  /** Stopped (or out of roll rounds). A bust seat keeps playing unless busts are announced. */
   done: boolean;
   busted: boolean;
-  decision: 'hit' | 'stand' | null;
-  /** Hits taken: by an explicit owner choice or by the house rule, with the owner's own-seat position at the time. */
-  hits: { round: number; chosen: boolean; ownPos: number }[];
+  decision: 'roll' | 'stop' | null;
+  /**
+   * Every roll/stop decision: by the owner's explicit choice or by the house rule, with the owner's
+   * own-seat position and the seat's total at the time.
+   */
+  moves: { round: number; choice: 'roll' | 'stop'; chosen: boolean; ownPos: number; total: number }[];
 }
 
 export interface Order {
@@ -294,9 +278,13 @@ export interface TableState {
   lastResult: HandResult | null;
 }
 
+/** A hand's dice, rolled in advance (so a seed always gives the same hand): per seat. */
 export interface Deal {
+  /** The secret dice. */
   hidden: number[][];
+  /** The face-up starting die. */
   up: number[];
+  /** The dice each seat would get if it rolls (used in order). */
   piles: number[][];
 }
 
@@ -316,7 +304,7 @@ export interface ThrowState {
   status: 'running' | 'paused' | 'finished';
   hand: number;
   phase: Phase;
-  /** Draw rounds completed in this hand. During 'decide', round drawRound + 1 is being decided. */
+  /** Roll rounds completed in this hand. During 'decide', round drawRound + 1 is being decided. */
   drawRound: number;
   phaseEndsAt: number | null;
   pausedRemainingMs: number | null;
@@ -369,7 +357,7 @@ export function createState(settings: ThrowSettings, rawLineup: Lineup, names: R
       label: lineup.labels[index] ?? String.fromCharCode(65 + index),
       humans: humans.filter((h) => playerTable[h] === index),
       deal: { hidden: [], up: [], piles: [] },
-      seats: owners.map((owner) => ({ owner, drawn: [], done: false, busted: false, decision: null, hits: [] })),
+      seats: owners.map((owner) => ({ owner, drawn: [], done: false, busted: false, decision: null, moves: [] })),
       books: owners.map(() => ({ bids: [], asks: [] })),
       pos: Object.fromEntries(ids.map((id) => [id, owners.map(() => 0)])),
       cash: Object.fromEntries(ids.map((id) => [id, 0])),
@@ -410,18 +398,14 @@ function startHand(state: ThrowState, now: number): void {
   state.hand++;
   state.phase = 'trade';
   state.drawRound = 0;
-  const h = s.hiddenCards;
-  const per = h + 1 + s.maxDraws;
-  const newDeal = (): Deal => {
-    const deck = shuffle(state.rng, Array.from({ length: 52 }, (_, i) => i));
-    return {
-      hidden: Array.from({ length: s.seats }, (_, i) => deck.slice(i * per, i * per + h)),
-      up: Array.from({ length: s.seats }, (_, i) => deck[i * per + h]),
-      piles: Array.from({ length: s.seats }, (_, i) => deck.slice(i * per + h + 1, i * per + h + 1 + s.maxDraws)),
-    };
-  };
-  // duplicate: one deck copied to every table; separate: a fresh shuffle per table (in table order,
-  // so a seed always produces the same deals)
+  const die = () => rollDie(() => rand(state.rng));
+  const newDeal = (): Deal => ({
+    hidden: Array.from({ length: s.seats }, () => Array.from({ length: SECRET_DICE }, die)),
+    up: Array.from({ length: s.seats }, die),
+    piles: Array.from({ length: s.seats }, () => Array.from({ length: s.maxDraws }, die)),
+  });
+  // duplicate: one set of dice copied to every table; separate: fresh dice per table (in table
+  // order, so a seed always produces the same hands)
   const shared = s.dealMode === 'duplicate' ? newDeal() : null;
   for (const t of state.tables) {
     t.deal = shared ? { hidden: shared.hidden.map((x) => x.slice()), up: shared.up.slice(), piles: shared.piles.map((x) => x.slice()) } : newDeal();
@@ -430,7 +414,7 @@ function startHand(state: ThrowState, now: number): void {
       seat.done = false;
       seat.busted = false;
       seat.decision = null;
-      seat.hits = [];
+      seat.moves = [];
     }
     t.books = t.seats.map(() => ({ bids: [], asks: [] }));
     for (const id of Object.keys(t.pos)) t.pos[id] = t.seats.map(() => 0);
@@ -445,9 +429,12 @@ function startHand(state: ThrowState, now: number): void {
 
 // ---------------------------------------------------------------- helpers
 
-export function seatCards(state: ThrowState, s: number, t: TableState): number[] {
-  void state;
+export function seatDice(t: TableState, s: number): number[] {
   return [...t.deal.hidden[s], t.deal.up[s], ...t.seats[s].drawn];
+}
+
+export function seatTotal(t: TableState, s: number): number {
+  return sum(seatDice(t, s));
 }
 
 function isActive(state: ThrowState, seat: SeatState): boolean {
@@ -583,8 +570,10 @@ function cancelWhere(t: TableState, pred: (o: Order, seat: number) => boolean): 
 
 function publicMcSeats(state: ThrowState, t: TableState): McSeat[] {
   return t.seats.map((seat, i) => ({
-    known: [t.deal.up[i], ...seat.drawn],
-    unknown: state.settings.hiddenCards,
+    up: t.deal.up[i],
+    drawn: seat.drawn.slice(),
+    // announced busts are public knowledge; otherwise nobody but the owner knows
+    secret: null,
     active: isActive(state, seat),
   }));
 }
@@ -594,7 +583,7 @@ function refreshFairAndQuotes(state: ThrowState, now: number): void {
   const start = performance.now();
   const remaining = s.maxDraws - state.drawRound;
   for (const t of state.tables) {
-    t.fair = winProbs(publicMcSeats(state, t), remaining, s.mcSims, () => rand(state.mcRng));
+    t.fair = winProbs(publicMcSeats(state, t), remaining, s.mcSims, () => rand(state.mcRng), s.houseRollBelow);
     cancelWhere(t, (o) => o.pid === HOUSE);
     if (!s.houseMM) continue;
     t.seats.forEach((_, seat) => {
@@ -611,26 +600,29 @@ function refreshFairAndQuotes(state: ThrowState, now: number): void {
 
 function snapshotForm4(state: ThrowState, now: number): void {
   if (state.settings.form4 !== 'phase') return;
-  const label = state.drawRound === 0 ? `Hand ${state.hand}: after opening trade` : `Hand ${state.hand}: after draw ${state.drawRound}`;
+  const label = state.drawRound === 0 ? `Hand ${state.hand}: after opening trade` : `Hand ${state.hand}: after roll ${state.drawRound}`;
   for (const t of state.tables) {
     t.form4.push({ label, at: now, positions: t.seats.map((seat, i) => (seat.owner ? t.pos[seat.owner][i] : null)) });
   }
 }
 
 function resolveDraws(state: ThrowState): void {
+  const s = state.settings;
   const round = state.drawRound + 1;
   for (const t of state.tables) {
     t.seats.forEach((seat, i) => {
       if (!isActive(state, seat)) return;
-      const cards = seatCards(state, i, t);
       const chosen = seat.owner !== null && seat.decision !== null;
-      const hit = chosen ? seat.decision === 'hit' : houseWantsHit(cards);
-      if (hit) {
-        seat.hits.push({ round, chosen, ownPos: seat.owner ? t.pos[seat.owner][i] : 0 });
-        seat.drawn.push(t.deal.piles[i][seat.drawn.length]);
-        if (handTotal(seatCards(state, i, t)).total > 21) {
+      const total = seatTotal(t, i);
+      const roll = chosen ? seat.decision === 'roll' : houseWantsRoll(total, s.houseRollBelow);
+      seat.moves.push({ round, choice: roll ? 'roll' : 'stop', chosen, ownPos: seat.owner ? t.pos[seat.owner][i] : 0, total });
+      if (roll) {
+        const d = t.deal.piles[i][seat.drawn.length];
+        seat.drawn.push(d);
+        if (bustsOn(t.deal.hidden[i], d)) {
           seat.busted = true;
-          seat.done = true;
+          // silent by default: a bust seat looks exactly like any other and may keep rolling
+          if (s.announceBusts) seat.done = true;
         }
       } else {
         seat.done = true;
@@ -643,9 +635,9 @@ function resolveDraws(state: ThrowState): void {
 function settleHand(state: ThrowState): void {
   const s = state.settings;
   for (const t of state.tables) {
-    const totals = t.seats.map((_, i) => handTotal(seatCards(state, i, t)).total);
-    const busted = totals.map((x) => x > 21);
-    const { winners, pay } = payouts(totals);
+    const totals = t.seats.map((_, i) => seatTotal(t, i));
+    const busted = t.seats.map((seat) => seat.busted);
+    const { winners, pay } = payouts(totals, busted);
     cancelWhere(t, () => true);
     const ownerPos = t.seats.map((seat, i) => (seat.owner ? t.pos[seat.owner][i] : null));
     for (const id of Object.keys(t.pos)) {
@@ -678,7 +670,13 @@ function settleHand(state: ThrowState): void {
       pay,
       owners: t.seats.map((seat) => seat.owner),
       ownerPos,
-      suspectedThrow: t.seats.map((seat, i) => busted[i] && seat.owner !== null && seat.hits.some((h) => h.chosen && h.ownPos < 0)),
+      // An owner short their own seat who sank it: stopped below the house line, or rolled into a bust.
+      suspectedThrow: t.seats.map(
+        (seat, i) =>
+          seat.owner !== null &&
+          !winners.includes(i) &&
+          seat.moves.some((m) => m.chosen && m.ownPos < 0 && ((m.choice === 'stop' && m.total < s.houseRollBelow) || (m.choice === 'roll' && busted[i]))),
+      ),
       pnl,
       bonus,
       housePnl: t.cash[HOUSE] - t.handStartCash[HOUSE],
@@ -742,7 +740,7 @@ export type ThrowAction =
   | { type: 'order'; seat: number; side: 'buy' | 'sell'; price: number; qty: number; ioc?: boolean }
   | { type: 'cancel'; orderId: number }
   | { type: 'cancelAll'; seat?: number }
-  | { type: 'decide'; choice: 'hit' | 'stand' };
+  | { type: 'decide'; choice: 'roll' | 'stop' };
 
 export function applyAction(state: ThrowState, pid: PlayerId, action: ThrowAction, now: number): OrderResult {
   const ti = state.playerTable[pid];
@@ -768,10 +766,10 @@ export function applyAction(state: ThrowState, pid: PlayerId, action: ThrowActio
     }
     case 'decide': {
       if (state.status === 'paused') return { ok: false, error: 'Paused.' };
-      if (state.phase !== 'decide') return { ok: false, error: 'Decisions are made in the draw phase.' };
+      if (state.phase !== 'decide') return { ok: false, error: 'You choose Roll or Stop when the roll round opens.' };
       const seat = t.seats[state.playerSeat[pid]];
-      if (!isActive(state, seat)) return { ok: false, error: 'Your seat is done for this hand.' };
-      if (action.choice !== 'hit' && action.choice !== 'stand') return { ok: false, error: 'Choose hit or stand.' };
+      if (!isActive(state, seat)) return { ok: false, error: 'Your seat has stopped for this hand.' };
+      if (action.choice !== 'roll' && action.choice !== 'stop') return { ok: false, error: 'Choose Roll or Stop.' };
       seat.decision = action.choice;
       return { ok: true };
     }
@@ -882,8 +880,8 @@ export function results(state: ThrowState): Record<PlayerId, PlayerResult> {
 function phaseLabel(state: ThrowState): string {
   if (state.status === 'finished') return 'Round over';
   if (state.phase === 'settle') return 'Reveal';
-  if (state.phase === 'decide') return `Draw ${state.drawRound + 1}: hit or stand?`;
-  return state.drawRound === 0 ? 'Opening trade' : `Trading after draw ${state.drawRound}`;
+  if (state.phase === 'decide') return `Roll ${state.drawRound + 1}: roll or stop?`;
+  return state.drawRound === 0 ? 'Opening trade' : `Trading after roll ${state.drawRound}`;
 }
 
 function timing(state: ThrowState) {
@@ -905,9 +903,10 @@ function publicRules(s: ThrowSettings) {
   return {
     seats: s.seats,
     hands: s.hands,
-    hiddenCards: s.hiddenCards,
+    secretDice: SECRET_DICE,
     dealMode: s.dealMode,
     maxDraws: s.maxDraws,
+    houseRollBelow: s.houseRollBelow,
     maxPosition: s.maxPosition,
     maxOrderQty: s.maxOrderQty,
     ownShortLimit: s.ownShortLimit,
@@ -954,7 +953,8 @@ function resultView(state: ThrowState, t: TableState) {
     winners: r.winners,
     totals: r.totals,
     busted: r.busted,
-    hidden: r.hidden.map((h) => h.map(cardCode)),
+    hidden: r.hidden.map((h) => h.slice()),
+    drawn: r.drawn.map((d) => d.slice()),
     pay: r.pay,
     owners: r.owners.map((o) => (o ? { id: o, name: state.names[o] } : null)),
     ownerPos: r.ownerPos,
@@ -990,21 +990,17 @@ export function playerView(state: ThrowState, pid: PlayerId) {
   const seats = t.seats.map((seat, i) => {
     const mine = i === mySeat;
     const showHidden = mine || open;
-    const cards = seatCards(state, i, t);
-    const visible = [t.deal.up[i], ...seat.drawn];
-    const tot = handTotal(cards);
     return {
       index: i,
       owner: seat.owner ? { id: seat.owner, name: state.names[seat.owner] } : null,
       mine,
-      up: cardCode(t.deal.up[i]),
-      hidden: showHidden ? t.deal.hidden[i].map(cardCode) : null,
-      drawn: seat.drawn.map(cardCode),
+      up: t.deal.up[i],
+      hidden: showHidden ? t.deal.hidden[i].slice() : null,
+      drawn: seat.drawn.slice(),
       active: isActive(state, seat) && state.status !== 'finished',
       busted: showHidden || s.announceBusts ? seat.busted : null,
-      showing: handTotal(visible).total,
-      total: showHidden ? tot.total : null,
-      soft: showHidden ? tot.soft : null,
+      showing: sum([t.deal.up[i], ...seat.drawn]),
+      total: showHidden ? seatTotal(t, i) : null,
       myDecision: mine && state.phase === 'decide' ? seat.decision : null,
       ...marketSummary(t, i),
       bids: levels(t.books[i].bids, pid, 3),
@@ -1058,13 +1054,13 @@ export function screenView(state: ThrowState) {
     seats: t.seats.map((seat, i) => ({
       index: i,
       ownerName: seat.owner ? state.names[seat.owner] : null,
-      up: cardCode(t.deal.up[i]),
-      drawn: seat.drawn.map(cardCode),
-      hidden: open ? t.deal.hidden[i].map(cardCode) : null,
+      up: t.deal.up[i],
+      drawn: seat.drawn.slice(),
+      hidden: open ? t.deal.hidden[i].slice() : null,
       active: isActive(state, seat) && state.status !== 'finished',
       busted: open || state.settings.announceBusts ? seat.busted : null,
-      showing: handTotal([t.deal.up[i], ...seat.drawn]).total,
-      total: open ? handTotal(seatCards(state, i, t)).total : null,
+      showing: sum([t.deal.up[i], ...seat.drawn]),
+      total: open ? seatTotal(t, i) : null,
       ...marketSummary(t, i),
     })),
     ...arb(t),
@@ -1095,15 +1091,14 @@ export function hostView(state: ThrowState) {
       label: t.label,
       humans: t.humans.map((h) => ({ id: h, name: state.names[h], seat: state.playerSeat[h] })),
       seats: t.seats.map((seat, i) => {
-        const cards = seatCards(state, i, t);
         return {
           index: i,
           owner: seat.owner ? { id: seat.owner, name: state.names[seat.owner] } : null,
-          up: cardCode(t.deal.up[i]),
-          hidden: t.deal.hidden[i].map(cardCode),
-          drawn: seat.drawn.map(cardCode),
-          pile: t.deal.piles[i].slice(seat.drawn.length).map(cardCode),
-          total: handTotal(cards).total,
+          up: t.deal.up[i],
+          hidden: t.deal.hidden[i].slice(),
+          drawn: seat.drawn.slice(),
+          pile: t.deal.piles[i].slice(seat.drawn.length),
+          total: seatTotal(t, i),
           active: isActive(state, seat),
           busted: seat.busted,
           decision: seat.decision,

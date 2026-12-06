@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Ack } from '../../../../shared/types';
 import { Countdown } from '../../components/common';
 import { cx, money, pnlClass } from '../../util';
-import { Card, ProbBar, RulesText, SeatCards, type ThrowPlayerView, ownText, seatName, signed } from './common';
+import { Die, ProbBar, RulesText, SeatDice, type ThrowPlayerView, bustFaces, ownText, seatName, signed } from './common';
 
 type Emit = (event: string, payload?: unknown) => Promise<Ack>;
 type Seat = ThrowPlayerView['seats'][number];
@@ -72,19 +72,27 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
           {g.canDecide ? (
             <>
               <span>
-                <b>Your seat ({seatName(g.mySeat)})</b>: total <b className="num">{me.total}</b>
-                {me.soft ? ' (soft)' : ''}. Hit or stand?
+                <b>Your seat ({seatName(g.mySeat)})</b>: total <b className="num">{me.total}</b>.{' '}
+                {me.busted ? (
+                  <>
+                    <b className="neg">You&apos;re bust</b> (only you know). Rolling or stopping changes nothing for your seat, only what others think.
+                  </>
+                ) : me.hidden ? (
+                  <>
+                    Rolling busts you on {bustFaces(me.hidden)} ({me.hidden[0] === me.hidden[1] ? '1 in 6' : '1 in 3'}).
+                  </>
+                ) : null}
               </span>
-              <button className={cx('throw-hit', me.myDecision === 'hit' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'hit' })}>
-                HIT
+              <button className={cx('throw-hit', me.myDecision === 'roll' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'roll' })}>
+                ROLL
               </button>
-              <button className={cx('throw-stand', me.myDecision === 'stand' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'stand' })}>
-                STAND
+              <button className={cx('throw-stand', me.myDecision === 'stop' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'stop' })}>
+                STOP
               </button>
-              <span className="muted small">{me.myDecision ? `You chose ${me.myDecision.toUpperCase()} (you can change until the bell)` : 'No choice = hit below 17'}</span>
+              <span className="muted small">{me.myDecision ? `You chose ${me.myDecision.toUpperCase()} (you can change until the bell)` : `No choice = roll while under ${g.rules.houseRollBelow}`}</span>
             </>
           ) : (
-            <span className="muted">Owners are choosing hit or stand. Trading stays open.</span>
+            <span className="muted">Owners are choosing to roll or stop. Trading stays open.</span>
           )}
         </div>
       )}
@@ -254,12 +262,23 @@ function SeatColumn({
             {seat.mine && <b className="pos"> · YOU</b>}
           </>
         ) : (
-          <span className="muted">House (draws to 17)</span>
+          <span className="muted">House (rolls while under {g.rules.houseRollBelow})</span>
         )}
       </div>
       <div className="throw-seat-cards">
-        <SeatCards hidden={seat.hidden} hiddenCount={g.rules.hiddenCards} up={seat.up} drawn={seat.drawn} />
-        <div className="small muted">{seat.total !== null ? <b className="throw-total">{seat.total}</b> : <>face-up shows {seat.showing}</>}</div>
+        <SeatDice hidden={seat.hidden} secretCount={g.rules.secretDice} up={seat.up} drawn={seat.drawn} />
+        <div className="small muted throw-seat-sum">
+          {seat.total !== null ? (
+            <>
+              total <b className="throw-total">{seat.total}</b>
+              {seat.busted && <span className="neg"> · bust{seat.mine && !g.result ? ' (only you know)' : ''}</span>}
+            </>
+          ) : (
+            <>
+              face-up {seat.showing} + 2 secret
+            </>
+          )}
+        </div>
       </div>
       <ProbBar value={seat.implied} win={winner} />
       {!g.result && (
@@ -360,11 +379,11 @@ function Reveal({ g }: { g: ThrowPlayerView }) {
               <b>{seatName(i)}</b> {o ? o.name : 'House'}
             </div>
             <div className="small">
-              {r.hidden[i].map((c) => (
-                <Card key={c} code={c} size="sm" />
+              {r.hidden[i].map((d, k) => (
+                <Die key={k} value={d} size="sm" secret />
               ))}{' '}
               → <b>{r.totals[i]}</b>
-              {r.busted[i] ? ' bust' : ''}
+              {r.busted[i] ? <span className="neg"> bust (rolled {r.drawn[i].filter((d) => r.hidden[i].includes(d)).slice(0, 1).join('')})</span> : ''}
             </div>
             {o && <div className={cx('small', (r.ownerPos[i] ?? 0) < 0 && 'neg')}>owner: {ownText(r.ownerPos[i])}</div>}
             {r.suspectedThrow[i] && (

@@ -2,20 +2,19 @@ import { describe, expect, it } from 'vitest';
 import * as E from '../server/games/throw/engine.js';
 
 const NAMES: Record<string, string> = Object.fromEntries('abcdefghijklmno'.split('').map((c) => [c, `P-${c}`]));
-const C = (code: string) => E.parseCard(code);
 
 function make(over: Partial<E.ThrowSettings> = {}, groups: string[][] = [['a', 'b', 'c', 'd']], seed = 7) {
   const settings = E.normalizeSettings({ seats: 4, houseMM: false, ...over });
   return E.createState(settings, { groups, labels: groups.map((_, i) => String.fromCharCode(65 + i)) }, NAMES, seed, 0);
 }
 
-/** Put specific cards on every table: per seat [hidden..., up, ...pile]. */
-function rig(state: E.ThrowState, seats: { hidden: string[]; up: string; pile: string[] }[]) {
+/** Put specific dice on every table: per seat its secret dice, face-up die and the dice it would roll. */
+function rig(state: E.ThrowState, seats: { hidden: number[]; up: number; pile: number[] }[]) {
   for (const t of state.tables) {
     t.deal = {
-      hidden: seats.map((s) => s.hidden.map(C)),
-      up: seats.map((s) => C(s.up)),
-      piles: seats.map((s) => s.pile.map(C)),
+      hidden: seats.map((s) => s.hidden.slice()),
+      up: seats.map((s) => s.up),
+      piles: seats.map((s) => s.pile.slice()),
     };
   }
 }
@@ -28,30 +27,31 @@ function cashSum(t: E.TableState) {
   return Object.values(t.cash).reduce((a, b) => a + b, 0);
 }
 
-describe('cards', () => {
-  it('codes round-trip and values follow blackjack', () => {
-    for (let c = 0; c < 52; c++) expect(E.parseCard(E.cardCode(c))).toBe(c);
-    expect(new Set(Array.from({ length: 52 }, (_, c) => E.cardCode(c))).size).toBe(52);
-    expect(E.handTotal([C('AS'), C('KH')])).toEqual({ total: 21, soft: true });
-    expect(E.handTotal([C('AS'), C('AH'), C('9D')])).toEqual({ total: 21, soft: true });
-    expect(E.handTotal([C('AS'), C('9D'), C('5C')])).toEqual({ total: 15, soft: false });
-    expect(E.handTotal([C('KS'), C('QD'), C('5C')]).total).toBe(25);
-    expect(E.handTotal([C('10S'), C('JD')]).total).toBe(20);
-    expect(E.houseWantsHit([C('10S'), C('6D')])).toBe(true);
-    expect(E.houseWantsHit([C('AS'), C('6D')])).toBe(false); // soft 17 stands
+describe('dice', () => {
+  it('busts only on a rolled die matching a secret die; the house rolls under the line', () => {
+    expect(E.bustsOn([2, 5], 5)).toBe(true);
+    expect(E.bustsOn([2, 5], 3)).toBe(false);
+    expect(E.bustsOn([4, 4], 4)).toBe(true);
+    expect(E.sum([6, 6, 1])).toBe(13);
+    expect(E.houseWantsRoll(13, 14)).toBe(true);
+    expect(E.houseWantsRoll(14, 14)).toBe(false);
+    for (let k = 0; k < 200; k++) {
+      const d = E.rollDie(Math.random);
+      expect(d >= 1 && d <= 6 && Number.isInteger(d)).toBe(true);
+    }
   });
 
-  it('pays the highest total <= 21; all bust -> lowest; ties split', () => {
-    expect(E.payouts([20, 18, 22, 20])).toEqual({ winners: [0, 3], pay: [50, 0, 0, 50] });
-    expect(E.payouts([25, 22, 23])).toEqual({ winners: [1], pay: [0, 100, 0] });
-    expect(E.payouts([22, 22, 30]).pay).toEqual([50, 50, 0]);
-    const p = E.payouts([19, 19, 19]).pay;
+  it('pays the highest total among seats that didn’t bust; all bust -> highest; ties split', () => {
+    expect(E.payouts([20, 18, 22, 20], [false, false, true, false])).toEqual({ winners: [0, 3], pay: [50, 0, 0, 50] });
+    expect(E.payouts([25, 12, 23], [true, false, true])).toEqual({ winners: [1], pay: [0, 100, 0] });
+    expect(E.payouts([22, 22, 30], [true, true, true]).pay).toEqual([0, 0, 100]);
+    const p = E.payouts([19, 19, 19], [false, false, false]).pay;
     expect(p.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 9);
   });
 });
 
 describe('dealing and draws', () => {
-  it('separate mode (default): each table gets its own deck, and a seed always deals the same', () => {
+  it('separate mode (default): each table rolls its own dice, and a seed always rolls the same', () => {
     const groups = [
       ['a', 'b'],
       ['c', 'd'],
@@ -62,15 +62,16 @@ describe('dealing and draws', () => {
     const deals = s.tables.map((t) => JSON.stringify(t.deal));
     expect(new Set(deals).size).toBe(3);
     for (const t of s.tables) {
+      expect(t.deal.hidden.every((h) => h.length === 2)).toBe(true);
       const all = [...t.deal.hidden.flat(), ...t.deal.up, ...t.deal.piles.flat()];
-      expect(new Set(all).size).toBe(all.length);
+      expect(all.every((d) => d >= 1 && d <= 6)).toBe(true);
     }
     // same seed, same deals; and the next hand is deterministic too
     const again = make({}, groups, 31);
     expect(again.tables.map((t) => JSON.stringify(t.deal))).toEqual(deals);
     for (const st of [s, again]) while (st.hand === 1) E.endPhase(st, 10);
     expect(again.tables.map((t) => JSON.stringify(t.deal))).toEqual(s.tables.map((t) => JSON.stringify(t.deal)));
-    // draws come from each table's own pile
+    // rolls come from each table's own dice
     E.endPhase(s, 20);
     E.endPhase(s, 21);
     for (const t of s.tables) t.seats.forEach((seat, i) => expect(seat.drawn).toEqual(t.deal.piles[i].slice(0, seat.drawn.length)));
@@ -80,30 +81,30 @@ describe('dealing and draws', () => {
     for (const id of Object.keys(r)) expect(r[id].score).toBe(r[id].pnl);
   });
 
-  it('duplicate mode: every table gets the same cards, whatever other seats decide', () => {
+  it('duplicate mode: every table gets the same dice, whatever other seats decide', () => {
     const s = make({ maxDraws: 3, dealMode: 'duplicate' }, [
       ['a', 'b'],
       ['c', 'd'],
     ]);
     expect(JSON.stringify(s.tables[0].deal)).toBe(JSON.stringify(s.tables[1].deal));
-    // play three draw rounds: table A humans always hit, table B humans always stand
+    // play three roll rounds: table A humans always roll, table B humans always stop
     for (let r = 0; r < 3; r++) {
       E.endPhase(s, 10); // trade -> decide
       if (s.phase !== 'decide') break;
-      for (const p of ['a', 'b']) E.applyAction(s, p, { type: 'decide', choice: 'hit' }, 11);
-      for (const p of ['c', 'd']) E.applyAction(s, p, { type: 'decide', choice: 'stand' }, 11);
+      for (const p of ['a', 'b']) E.applyAction(s, p, { type: 'decide', choice: 'roll' }, 11);
+      for (const p of ['c', 'd']) E.applyAction(s, p, { type: 'decide', choice: 'stop' }, 11);
       E.endPhase(s, 12); // resolve
     }
     for (const t of s.tables) {
       t.seats.forEach((seat, i) => expect(seat.drawn).toEqual(s.tables[0].deal.piles[i].slice(0, seat.drawn.length)));
     }
-    // house seats follow the same rule on the same cards, so they are identical across tables
+    // house seats follow the same rule on the same dice, so they are identical across tables
     for (let i = 0; i < 4; i++) {
       if (s.tables[0].seats[i].owner === null && s.tables[1].seats[i].owner === null) {
         expect(s.tables[0].seats[i].drawn).toEqual(s.tables[1].seats[i].drawn);
       }
     }
-    // every table shows the same up cards
+    // every table shows the same face-up dice
     const views = ['a', 'c'].map((p) => E.playerView(s, p)!);
     expect(views[0].seats.map((x) => x.up)).toEqual(views[1].seats.map((x) => x.up));
   });
@@ -116,36 +117,61 @@ describe('dealing and draws', () => {
     expect(Object.keys(E.results(s)).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 
-  it('never deals a card twice in a hand', () => {
-    const s = make({ seats: 6, maxDraws: 4, hiddenCards: 2 });
-    const d = s.tables[0].deal;
-    const all = [...d.hidden.flat(), ...d.up, ...d.piles.flat()];
-    expect(new Set(all).size).toBe(all.length);
-    expect(s.settings.maxDraws).toBe(4); // 6 x (2 + 1 + 4) = 42 <= 52
-  });
-
-  it('undecided seats and house seats use the house rule; busts are silent', () => {
-    const s = make({}, [['a', 'b']]);
+  it('the house rule decides for house seats and silent owners; a bust stays secret and can keep rolling', () => {
+    const s = make({ houseRollBelow: 14 }, [['a', 'b']]);
     rig(s, [
-      { hidden: ['10S'], up: ['6H'][0], pile: ['KD', '2C', '3C'] },
-      { hidden: ['10H'], up: '7H', pile: ['2D', '2S', '3S'] },
-      { hidden: ['5S'], up: '5H', pile: ['4D', '4S', '4C'] },
-      { hidden: ['AS'], up: '6S', pile: ['9D', '9S', '9C'] },
+      { hidden: [3, 5], up: 2, pile: [5, 6, 1] }, // 10: rolls a 5 -> bust (matches a secret 5)
+      { hidden: [6, 6], up: 3, pile: [2, 2, 2] }, // 15: stops
+      { hidden: [1, 2], up: 4, pile: [6, 4, 5] }, // 7: rolls 6 -> 13, rolls again
+      { hidden: [4, 4], up: 1, pile: [3, 3, 3] }, // 9: rolls 3 -> 12
     ]);
     E.endPhase(s, 10); // -> decide; nobody decides
-    E.endPhase(s, 20); // resolve by house rule
+    E.endPhase(s, 20); // resolve by the house rule
     const t = s.tables[0];
-    expect(t.seats[0].drawn.map(E.cardCode)).toEqual(['KD']); // 16 hits -> 26 bust
+    expect(t.seats[0].drawn).toEqual([5]);
     expect(t.seats[0].busted).toBe(true);
-    expect(t.seats[1].drawn).toEqual([]); // 17 stands
-    expect(t.seats[2].drawn.map(E.cardCode)).toEqual(['4D']); // 10 hits -> 14
-    expect(t.seats[3].drawn).toEqual([]); // soft 17 stands
-    const other = E.playerView(s, s.tables[0].seats[1].owner === 'a' ? 'b' : 'a')!;
-    const bustedSeat = other.seats[0];
-    if (!bustedSeat.mine) {
-      expect(bustedSeat.busted).toBeNull();
-      expect(bustedSeat.active).toBe(false);
-    }
+    expect(t.seats[0].done).toBe(false); // silent: still looks live
+    expect(t.seats[1].drawn).toEqual([]);
+    expect(t.seats[1].done).toBe(true);
+    expect(t.seats[2].drawn).toEqual([6]);
+    expect(t.seats[3].drawn).toEqual([3]);
+    // whoever doesn't own seat 0 can't tell it's bust
+    const viewer = ['a', 'b'].find((p) => s.playerSeat[p] !== 0)!;
+    const v = E.playerView(s, viewer)!;
+    expect(v.seats[0].busted).toBeNull();
+    expect(v.seats[0].active).toBe(true);
+    expect(v.seats[0].showing).toBe(7);
+    // the owner can (if seat 0 is theirs)
+    const owner = ['a', 'b'].find((p) => s.playerSeat[p] === 0);
+    if (owner) expect(E.playerView(s, owner)!.seats[0].busted).toBe(true);
+    // with busts announced, a bust seat is out at once and everyone sees it
+    const ann = make({ houseRollBelow: 14, announceBusts: true }, [['a', 'b']]);
+    rig(ann, [
+      { hidden: [3, 5], up: 2, pile: [5, 6, 1] },
+      { hidden: [6, 6], up: 3, pile: [2, 2, 2] },
+      { hidden: [1, 2], up: 4, pile: [6, 4, 5] },
+      { hidden: [4, 4], up: 1, pile: [3, 3, 3] },
+    ]);
+    E.endPhase(ann, 10);
+    E.endPhase(ann, 20);
+    expect(ann.tables[0].seats[0].done).toBe(true);
+    expect(E.playerView(ann, viewer)!.seats[0].busted).toBe(true);
+  });
+
+  it('the highest total that didn’t bust wins at the reveal', () => {
+    const s = make({}, [['a', 'b']]);
+    rig(s, [
+      { hidden: [6, 5], up: 6, pile: [5, 1, 1] }, // 17, would bust rolling a 5
+      { hidden: [2, 2], up: 3, pile: [6, 6, 6] }, // 7 -> 13 -> 19 -> 25 (never rolls a 2)
+      { hidden: [1, 1], up: 1, pile: [1, 4, 4] }, // 3 -> rolls 1: bust
+      { hidden: [3, 4], up: 6, pile: [2, 2, 2] }, // 13 -> 15
+    ]);
+    while (s.phase !== 'settle') E.endPhase(s, 10);
+    const r = s.tables[0].lastResult!;
+    expect(r.totals[1]).toBeGreaterThan(17);
+    expect(r.busted).toEqual([false, false, true, false]);
+    expect(r.winners).toEqual([1]);
+    expect(r.hidden[1]).toEqual([2, 2]);
   });
 });
 
@@ -277,42 +303,60 @@ describe('settlement', () => {
     const s = make({ ownShortLimit: 5, ownerBonus: 300 }, [['a', 'b']]);
     const seatA = s.playerSeat.a;
     const seatB = s.playerSeat.b;
-    const cards = [0, 1, 2, 3].map(() => ({ hidden: ['2C'], up: '3C', pile: ['2D', '2H', '2S'] }));
-    cards[seatA] = { hidden: ['KS'], up: 'QS', pile: ['5S', '2H', '2S'] }; // 20, a hit busts
-    cards[seatB] = { hidden: ['9H'], up: '9D', pile: ['KH', '3H', '4H'] }; // 18
-    rig(s, cards);
-    // a sells 3 of its own seat to b
+    const dice = [0, 1, 2, 3].map(() => ({ hidden: [1, 1], up: 1, pile: [1, 1, 1] })); // house seats: 3 then bust
+    dice[seatA] = { hidden: [6, 5], up: 6, pile: [4, 4, 4] }; // 17: strong if it rolls on
+    dice[seatB] = { hidden: [6, 3], up: 5, pile: [3, 2, 2] }; // 14
+    rig(s, dice);
+    // a sells 3 of its own seat to b, then sinks it by stopping... on 17? No: by rolling into nothing.
     order(s, 'b', seatA, 'buy', 60, 3);
     expect(order(s, 'a', seatA, 'sell', 60, 3).filled).toBe(3);
     E.endPhase(s, 10); // -> decide
-    E.applyAction(s, 'a', { type: 'decide', choice: 'hit' }, 11);
-    E.applyAction(s, 'b', { type: 'decide', choice: 'stand' }, 11);
-    E.endPhase(s, 12); // a busts
+    E.applyAction(s, 'a', { type: 'decide', choice: 'stop' }, 11); // stops on 17 (above the line: not a throw)
+    E.applyAction(s, 'b', { type: 'decide', choice: 'roll' }, 11); // 14 + 3 -> bust (matches a secret 3)
+    E.endPhase(s, 12);
     while (s.phase !== 'settle') E.endPhase(s, 20);
     const r = s.tables[0].lastResult!;
-    expect(r.busted[seatA]).toBe(true);
-    expect(r.suspectedThrow[seatA]).toBe(true);
-    expect(r.ownerPos[seatA]).toBe(-3);
-    // the house seats were dealt 5, hit to 7.. at most 11, so b's 18 wins
-    expect(r.winners).toEqual([seatB]);
-    expect(r.bonus.b).toBe(300);
-    expect(r.pnl.a).toBe(180); // sold 3 at 60, seat paid 0
-    expect(r.pnl.b).toBe(-180 + 300);
+    expect(r.winners).toEqual([seatA]);
+    expect(r.suspectedThrow[seatA]).toBe(false);
+    expect(r.bonus.a).toBe(300);
+    expect(r.pnl.a).toBe(180 - 300 + 300); // sold 3 at 60, paid 3 x 100, bonus 300
+
+    // the same seat stopped on a low total while short: flagged
+    const t2 = make({ ownShortLimit: 5, ownerBonus: 0 }, [['a', 'b']]);
+    const lowA = t2.playerSeat.a;
+    const low = [0, 1, 2, 3].map(() => ({ hidden: [2, 3], up: 4, pile: [6, 6, 6] })); // 9 -> 15 -> 21 -> 27
+    low[lowA] = { hidden: [1, 2], up: 1, pile: [6, 6, 6] }; // 4: would roll to 22 but stops
+    rig(t2, low);
+    order(t2, 'b', lowA, 'buy', 20, 2);
+    order(t2, 'a', lowA, 'sell', 20, 2);
+    E.endPhase(t2, 10);
+    E.applyAction(t2, 'a', { type: 'decide', choice: 'stop' }, 11);
+    while (t2.phase !== 'settle') E.endPhase(t2, 20);
+    const r2 = t2.tables[0].lastResult!;
+    expect(r2.winners).not.toContain(lowA);
+    expect(r2.suspectedThrow[lowA]).toBe(true);
+    expect(r2.ownerPos[lowA]).toBe(-2);
   });
 });
 
 describe('house fair value', () => {
-  it('simulated win probabilities add to 100 and respond to cards', () => {
+  it('simulated win probabilities add to 100 and respond to the dice', () => {
     let x = 1;
     const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647);
-    const unknown = (up: string): E.McSeat => ({ known: [C(up)], unknown: 1, active: true });
-    const even = E.winProbs([unknown('7S'), unknown('7H'), unknown('7D'), unknown('7C')], 3, 4000, rnd);
+    const unknown = (up: number, drawn: number[] = [], active = true): E.McSeat => ({ up, drawn, secret: null, active });
+    const even = E.winProbs([unknown(3), unknown(3), unknown(3), unknown(3)], 3, 4000, rnd);
     expect(even.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 6);
     for (const p of even) expect(Math.abs(p - 25)).toBeLessThan(4);
-    const strong = E.winProbs([{ known: [C('KS'), C('QS')], unknown: 0, active: false }, unknown('5H'), unknown('6D'), unknown('4C')], 3, 4000, rnd);
-    expect(strong[0]).toBeGreaterThan(40);
-    const dead = E.winProbs([{ known: [C('KS'), C('QS'), C('5S')], unknown: 0, active: false }, unknown('5H'), unknown('6D'), unknown('4C')], 3, 4000, rnd);
-    expect(dead[0]).toBeLessThan(1);
+    // a known 6-6 + 6 = 18 that has stopped is strong
+    const strong = E.winProbs([{ up: 6, drawn: [], secret: [6, 6], active: false }, unknown(2), unknown(3), unknown(1)], 3, 4000, rnd);
+    expect(strong[0]).toBeGreaterThan(50);
+    // a known bust (rolled a 4 with a secret 4) only wins if everyone else busts too
+    const dead = E.winProbs([{ up: 6, drawn: [4], secret: [4, 6], active: false }, unknown(2), unknown(3), unknown(1)], 3, 4000, rnd);
+    const alive = E.winProbs([{ up: 6, drawn: [4], secret: [3, 6], active: false }, unknown(2), unknown(3), unknown(1)], 3, 4000, rnd);
+    expect(dead[0]).toBeLessThan(alive[0] / 4);
+    // public face-up dice move the price: a seat showing 6 + 6 rolled beats one showing 1
+    const shown = E.winProbs([unknown(6, [6], false), unknown(1, [], false), unknown(3, [], false), unknown(3, [], false)], 0, 4000, rnd);
+    expect(shown[0]).toBeGreaterThan(shown[1] + 20);
   });
 
   it('the house quotes around public fair value, which sums to ~100 per table', () => {
@@ -413,7 +457,7 @@ describe('phases, timers and control', () => {
         () => order(s, 'a', 1, 'buy', 35, 2),
         () => order(s, 'b', 1, 'sell', 33, 1),
         () => E.endPhase(s, 100),
-        () => E.applyAction(s, 'a', { type: 'decide', choice: 'hit' }, 101),
+        () => E.applyAction(s, 'a', { type: 'decide', choice: 'roll' }, 101),
         () => E.endPhase(s, 110),
         () => order(s, 'c', 2, 'sell', 20, 3),
         () => order(s, 'd', 2, 'buy', 25, 3),
@@ -441,19 +485,8 @@ describe('phases, timers and control', () => {
 });
 
 describe('privacy', () => {
-  /** Hidden cards (except one seat's) and undrawn pile cards at table `ti`. */
-  function hiddenCodes(s: E.ThrowState, exceptSeat: number | null, ti = 0) {
-    const t = s.tables[ti];
-    const codes: string[] = [];
-    t.deal.hidden.forEach((h, i) => {
-      if (i !== exceptSeat) codes.push(...h.map(E.cardCode));
-    });
-    t.deal.piles.forEach((p, i) => codes.push(...p.slice(t.seats[i].drawn.length).map(E.cardCode)));
-    return codes;
-  }
-
-  it('players see only their own hidden cards and only their own table until the reveal', () => {
-    const s = make({ seats: 5, hiddenCards: 2 }, [
+  it('players see only their own secret dice and only their own table until the reveal', () => {
+    const s = make({ seats: 5 }, [
       ['a', 'b', 'c'],
       ['d', 'e', 'f'],
     ]);
@@ -463,19 +496,28 @@ describe('privacy', () => {
         const v = E.playerView(s, p)!;
         const json = JSON.stringify(v);
         const mySeat = s.playerSeat[p];
-        for (const code of hiddenCodes(s, mySeat)) {
-          // pile cards already drawn are public; skip those
-          expect(json).not.toContain(`"${code}"`);
-        }
-        for (const code of s.tables[0].deal.hidden[mySeat].map(E.cardCode)) expect(json).toContain(`"${code}"`);
-        for (const other of ['d', 'e', 'f']) expect(json).not.toContain(other === 'd' ? '"d"' : `"${other}"`);
-        expect(v.seats.every((x) => !x.mine ? x.hidden === null && x.total === null : true)).toBe(true);
+        // no deal, no upcoming rolls, nobody else's secret dice, total or bust
+        expect(json).not.toMatch(/"(deal|piles|pile|moves)"/);
+        v.seats.forEach((x, i) => {
+          if (i === mySeat) {
+            expect(x.hidden).toEqual(s.tables[0].deal.hidden[i]);
+            expect(x.total).not.toBeNull();
+          } else {
+            expect(x.hidden).toBeNull();
+            expect(x.total).toBeNull();
+            expect(x.busted).toBeNull();
+          }
+        });
+        for (const other of ['d', 'e', 'f']) expect(json).not.toContain(`"${other}"`);
       }
-      // the projector shows each table's public cards only (decks differ per table, so check per table)
-      E.screenView(s).tables.forEach((tv, ti) => {
-        const json = JSON.stringify(tv);
-        for (const code of hiddenCodes(s, null, ti)) expect(json).not.toContain(`"${code}"`);
-      });
+      // the projector shows public dice only
+      for (const tv of E.screenView(s).tables) {
+        expect(JSON.stringify(tv)).not.toMatch(/"(deal|piles|pile|moves)"/);
+        for (const seat of tv.seats) {
+          expect(seat.hidden).toBeNull();
+          expect(seat.total).toBeNull();
+        }
+      }
       if (phaseStep < 2) E.endPhase(s, 10 + phaseStep);
     }
     while (s.phase !== 'settle') E.endPhase(s, 50);
