@@ -20,6 +20,11 @@ export interface BotOptions {
   index?: number;
   /** Max milliseconds to wait before acting (simulates thinking). 0 = act at once. */
   reactMs?: number;
+  /**
+   * Player ids of all bots in this batch (shared and kept up to date by whoever runs them). When set,
+   * bots treat everyone else as a human and leave team decisions to them (e.g. a Peg committee).
+   */
+  peers?: Set<string>;
 }
 
 export class Bot {
@@ -112,6 +117,11 @@ export class Bot {
     } catch (e) {
       this.actionErrors.push(`bot crashed: ${(e as Error).message}`);
     }
+  }
+
+  /** True if `pid` is known to be a human playing alongside this bot. */
+  isHuman(pid: string): boolean {
+    return !!this.opts.peers && !this.opts.peers.has(pid);
   }
 
   /** The strategy this bot should use in a game that offers `options`. */

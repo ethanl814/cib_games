@@ -41,7 +41,7 @@ export function ThrowHost({ g, cmd, connected }: { g: ThrowHostView; cmd: HostCm
         <div style={{ flex: 1 }} />
         {live && (
           <button onClick={() => cmd('round.game', { cmd: 'advance' })} title="End the current phase now">
-            Next phase now ⏭
+            Next phase now
           </button>
         )}
       </div>

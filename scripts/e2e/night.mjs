@@ -1,5 +1,5 @@
 // The whole night through the host's run-of-show panel, in real browsers: 15 players join, the
-// host sets up every step with one click, starts it, fast-forwards it with the game's "now ⏭"
+// host sets up every step with one click, starts it, fast-forwards it with the game's "Next ... now"
 // button, and shows the join screen between games. Checks the projector follows each round, that
 // the final standings combine all three games, and that they stay private to the host.
 
@@ -55,7 +55,7 @@ export async function run(ctx) {
 
     // fast-forward until the round ends
     for (let k = 0; k < 400; k++) {
-      const skip = host.getByRole('button', { name: /now ⏭/ });
+      const skip = host.getByRole('button', { name: /^Next (period|phase) now$/ });
       if ((await host.getByRole('button', { name: /Pause|Resume/ }).count()) === 0) break;
       if (await skip.count()) await skip.first().click().catch(() => {});
       await host.waitForTimeout(90);

@@ -113,6 +113,7 @@ export interface PlayerPayload {
   inRound: boolean;
   game: unknown;
   myRounds: MyRoundResult[];
+  chat: PlayerChatView | null;
 }
 
 export interface HostPlayerInfo {
@@ -121,6 +122,39 @@ export interface HostPlayerInfo {
   connected: boolean;
   sittingOut: boolean;
   joinedAt: number;
+  /** A practice bot added from the host page. */
+  bot: boolean;
+}
+
+// ---- chat: one room for everyone, private messages between any two players, host announcements
+
+export interface ChatMessage {
+  id: number;
+  from: PlayerId | 'host';
+  fromName: string;
+  to: 'room' | PlayerId;
+  text: string;
+  at: number;
+  announce?: boolean;
+}
+
+export interface ChatSettings {
+  enabled: boolean;
+  dms: boolean;
+}
+
+/** A player's chat: the room plus only their own private conversations. */
+export interface PlayerChatView {
+  settings: ChatSettings;
+  room: ChatMessage[];
+  threads: { withId: PlayerId; withName: string; messages: ChatMessage[] }[];
+  people: { id: PlayerId; name: string; online: boolean }[];
+}
+
+export interface HostChatView {
+  settings: ChatSettings;
+  room: ChatMessage[];
+  dms: { a: string; b: string; messages: ChatMessage[] }[];
 }
 
 export interface DraftRound {
@@ -143,6 +177,8 @@ export interface HostPayload {
   serverNow: number;
   eventId: string;
   isEmpty: boolean;
+  /** Why the event is empty: 'boot' = the server started with nothing saved (e.g. a restart). */
+  emptyReason: 'boot' | 'reset' | null;
   players: HostPlayerInfo[];
   games: GameMeta[];
   draft: DraftRound | null;
@@ -152,6 +188,7 @@ export interface HostPayload {
   standings: StandingsView;
   screenMode: ScreenMode;
   notice: string | null;
+  chat: HostChatView;
 }
 
 export interface ScreenPayload {

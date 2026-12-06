@@ -27,7 +27,7 @@ export function downloadText(filename: string, text: string, type = 'application
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-const WIDTH_PALETTE = ['#1d4ed8', '#0284c7', '#0d9488', '#16a34a', '#65a30d', '#ca8a04', '#ea580c', '#dc2626'];
+const WIDTH_PALETTE = ['#3a63b8', '#2f7fb5', '#3a8f86', '#3f9a62', '#7f9c45', '#b8923a', '#cf7536', '#cf4a42'];
 
 /** Color for a quote width on a 1..max scale: competitive (cool blue) to collusive (hot red). */
 export function widthColor(w: number, max: number): string {

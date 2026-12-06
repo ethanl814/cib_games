@@ -38,7 +38,7 @@ export function PegHost({ g, cmd, connected }: { g: PegHostView; cmd: HostCmd; c
         {live && (
           <>
             <button onClick={() => cmd('round.game', { cmd: 'advance' })} title="End the current phase now">
-              Next phase now ⏭
+              Next phase now
             </button>
             <span className="row" style={{ gap: 6 }}>
               <select value={phase} onChange={(e) => setPhase(e.target.value)}>
@@ -90,7 +90,7 @@ export function PegHost({ g, cmd, connected }: { g: PegHostView; cmd: HostCmd; c
                 Draft: rate <b>{ep.draft.rate}%</b>, reserves <b>{ep.draft.reserves.toFixed(2)}</b>, statement <b>{ep.draft.statement === null ? 'none' : halfWidthLabel(ep.draft.statement)}</b>
                 {ep.lockedBy && <span className="muted"> · last locked by {ep.lockedBy}</span>}
               </div>
-              <div className="small muted">📣 {statementText(ep.statement)}</div>
+              <div className="small muted">{statementText(ep.statement)}</div>
               {ep.edits.length > 0 && (
                 <div className="small peg-edits" style={{ marginTop: 6 }}>
                   {ep.edits

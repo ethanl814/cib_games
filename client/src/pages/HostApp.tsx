@@ -88,6 +88,21 @@ export function HostApp() {
     return () => clearInterval(t);
   }, []);
 
+  // A restarted free-tier server comes back empty. If that's what happened (not a deliberate reset),
+  // put the event back from this browser's backup straight away; players' pages reconnect by themselves.
+  const autoRestored = useRef<string | null>(null);
+  useEffect(() => {
+    if (!v || !backup || adoptRef.current) return;
+    if (v.isEmpty && v.emptyReason === 'boot' && backup.players > 0 && backup.eventId !== v.eventId && autoRestored.current !== v.eventId) {
+      autoRestored.current = v.eventId;
+      void cmd('state.import', {
+        snapshot: backup.snapshot,
+        reason: `The server restarted. The event was restored automatically from this browser's backup (${new Date(backup.savedAt).toLocaleTimeString()}).`,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v?.eventId, v?.isEmpty, v?.emptyReason, backup]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 5000);
@@ -180,7 +195,7 @@ export function HostApp() {
         )}
 
         <div className="host-layout">
-          <PlayersPanel v={v} cmd={cmd} />
+          <PlayersPanel v={v} cmd={cmd} emit={conn.emit} onError={setToast} />
           <div className="stack">
             <RunOfShow v={v} cmd={cmd} />
             {live ? <LiveRound v={v} r={live} cmd={cmd} connected={connected} /> : <NewRound v={v} cmd={cmd} />}
@@ -228,6 +243,7 @@ export function HostApp() {
                 </div>
               )}
             </div>
+            <HostChat v={v} cmd={cmd} />
             <History v={v} cmd={cmd} />
             <BackupPanel
               v={v}
@@ -246,9 +262,12 @@ export function HostApp() {
 
 type Cmd = (c: string, args?: unknown) => Promise<{ ok: boolean; error?: string; data?: unknown }>;
 
-function PlayersPanel({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
+function PlayersPanel({ v, cmd, emit, onError }: { v: HostPayload; cmd: Cmd; emit: (e: string, p?: unknown) => Promise<{ ok: boolean; error?: string }>; onError: (e: string) => void }) {
   const online = v.players.filter((p) => p.connected).length;
-  const players = v.players.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const players = v.players.slice().sort((a, b) => Number(a.bot) - Number(b.bot) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const botCount = v.players.filter((p) => p.bot).length;
+  const [botN, setBotN] = useState('5');
+  const [busy, setBusy] = useState(false);
   return (
     <div className="panel">
       <h2>
@@ -257,6 +276,39 @@ function PlayersPanel({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
       <p className="muted small" style={{ marginTop: 0 }}>
         Players go to <b>{window.location.host}</b> and join with a name + PIN.
       </p>
+      <div className="bots-row">
+        <span className="small muted">Practice bots</span>
+        <select value={botN} onChange={(e) => setBotN(e.target.value)} aria-label="How many bots">
+          {[1, 3, 5, 8, 11, 14].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <button
+          className="small"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const res = await emit('bots', { cmd: 'add', n: Number(botN) });
+            setBusy(false);
+            if (!res.ok) onError(res.error ?? 'Could not add bots.');
+          }}
+        >
+          {busy ? 'Adding…' : 'Add'}
+        </button>
+        {botCount > 0 && (
+          <button
+            className="small"
+            onClick={async () => {
+              const res = await emit('bots', { cmd: 'remove' });
+              if (!res.ok) onError(res.error ?? 'Could not remove bots.');
+            }}
+          >
+            Remove {botCount}
+          </button>
+        )}
+      </div>
       <div className="players-list">
         {players.length === 0 && <div className="muted small">Nobody has joined yet.</div>}
         {players.map((p) => (
@@ -264,6 +316,7 @@ function PlayersPanel({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
             <span className={cx('dot', p.connected ? 'on' : 'off')} title={p.connected ? 'online' : 'offline'} />
             <span className="name" title={p.name}>
               {p.name}
+              {p.bot && <span className="tag">bot</span>}
             </span>
             <button className="small" title={p.sittingOut ? 'Include in the next round' : 'Leave out of the next round'} onClick={() => cmd('player.sitOut', { playerId: p.id, value: !p.sittingOut })}>
               {p.sittingOut ? 'in' : 'out'}
@@ -345,7 +398,7 @@ function NewRound({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
         <div className="row">
           <button onClick={() => cmd('draft.cancel')}>Cancel</button>
           <button className="primary" style={{ fontSize: '1.05rem' }} onClick={() => cmd('round.start')}>
-            ▶ Start round
+            Start round
           </button>
         </div>
       </div>
@@ -400,10 +453,10 @@ function LiveRound({ v, r, cmd, connected }: { v: HostPayload; r: HostRoundInfo;
         {r.practice && <span className="pill practice">practice</span>}
         <div style={{ flex: 1 }} />
         {r.status === 'running' ? (
-          <button onClick={() => cmd('round.pause')}>⏸ Pause</button>
+          <button onClick={() => cmd('round.pause')}>Pause</button>
         ) : (
           <button className="primary" onClick={() => cmd('round.resume')}>
-            ▶ Resume
+            Resume
           </button>
         )}
         <button
@@ -411,7 +464,7 @@ function LiveRound({ v, r, cmd, connected }: { v: HostPayload; r: HostRoundInfo;
             if (window.confirm('End the round now? Completed periods count; the current one is discarded.')) void cmd('round.finish');
           }}
         >
-          ⏹ End round
+          End round
         </button>
         <button
           className="danger"
@@ -546,6 +599,78 @@ function BackupPanel({ v, cmd, onReset }: { v: HostPayload; cmd: Cmd; onReset: (
           </button>
         </div>
         <div className="muted small">Event id {v.eventId}</div>
+      </div>
+    </details>
+  );
+}
+
+function HostChat({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
+  const [text, setText] = useState('');
+  const c = v.chat;
+  const total = c.room.length + c.dms.reduce((a, d) => a + d.messages.length, 0);
+  const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return (
+    <details className="panel">
+      <summary>
+        <b>Chat</b> <span className="muted small">{total} messages · {c.dms.length} private conversations</span>
+      </summary>
+      <div className="stack" style={{ marginTop: 10 }}>
+        <div className="row">
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={c.settings.enabled} onChange={(e) => cmd('chat.settings', { enabled: e.target.checked })} />
+            Chat on
+          </label>
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={c.settings.dms} onChange={(e) => cmd('chat.settings', { dms: e.target.checked })} />
+            Private messages on
+          </label>
+        </div>
+        <form
+          className="row"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!text.trim()) return;
+            const res = await cmd('chat.announce', { text });
+            if (res.ok) setText('');
+          }}
+        >
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="Announcement to every player" style={{ flex: 1 }} />
+          <button>Announce</button>
+        </form>
+        <div className="grid2">
+          <div>
+            <h3>Everyone</h3>
+            <div className="chat-log">
+              {c.room.length === 0 && <div className="muted small">Nothing yet.</div>}
+              {c.room
+                .slice()
+                .reverse()
+                .map((m) => (
+                  <div key={m.id} className={cx('small', m.announce && 'warn')}>
+                    <span className="muted">{time(m.at)}</span> <b>{m.fromName}</b> {m.text}
+                  </div>
+                ))}
+            </div>
+          </div>
+          <div>
+            <h3>Private</h3>
+            <div className="chat-log">
+              {c.dms.length === 0 && <div className="muted small">No private conversations.</div>}
+              {c.dms.map((d) => (
+                <details key={`${d.a}|${d.b}`}>
+                  <summary className="small">
+                    {d.a} and {d.b} <span className="muted">({d.messages.length})</span>
+                  </summary>
+                  {d.messages.map((m) => (
+                    <div key={m.id} className="small">
+                      <span className="muted">{time(m.at)}</span> <b>{m.fromName}</b> {m.text}
+                    </div>
+                  ))}
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     </details>
   );

@@ -85,7 +85,7 @@ describe('chaos: drops, reconnects and a restart while 15 players play', () => {
     const results = host().view.current.results as Record<string, { pnl: number }>;
     expect(Object.keys(results).sort()).toEqual(bots.map((b) => b.playerId).sort());
     // each bot's own final view matches the host's record of it
-    await sleep(300);
+    await waitFor(() => bots.every((b) => (b.view?.game as any)?.status === 'finished'), 5000, 'every bot sees the end');
     for (const b of bots) {
       const g = b.view!.game as any;
       expect(g.status).toBe('finished');
@@ -130,8 +130,7 @@ describe('chaos: drops, reconnects and a restart while 15 players play', () => {
       expect(host().view.current.status).toBe('finished');
       const results = host().view.current.results as Record<string, { pnl: number }>;
       expect(Object.keys(results).sort()).toEqual(bots.map((b) => b.playerId).sort());
-      await sleep(300);
-      for (const b of bots) expect((b.view!.game as any).status).toBe('finished');
+      await waitFor(() => bots.every((b) => (b.view?.game as any)?.status === 'finished'), 5000, 'every bot sees the end');
       expect(bots.flatMap((b) => b.actionErrors.filter((e) => e.startsWith('bot crashed')))).toEqual([]);
     });
   }

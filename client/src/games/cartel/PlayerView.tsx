@@ -85,13 +85,13 @@ export function CartelPlayer({ g, emit, roundId, label, practice }: { g: CartelP
       </div>
 
       {error && <div className="banner bad">{error}</div>}
-      {g.newsNow && <div className="news">⚡ News is out: informed traders are active this period.</div>}
+      {g.newsNow && <div className="news">News is out: informed traders are active this period.</div>}
 
       {finished && g.reveal && (
         <div className="panel">
           <h2>The reveal: everyone&apos;s quotes in Group {g.group.label}</h2>
           <Heatmap members={g.reveal.members} periods={g.reveal.periods} maxWidth={g.rules.maxWidth} me={g.me} showDemand />
-          <p className="muted small">White outline = tightest quote while someone else was wider (took the flow). ⚡ news, 🔍 audit, ⚖️ conviction. Demand: S slow, N normal, B busy.</p>
+          <p className="muted small">White outline = tightest quote while someone else was wider (took the flow). N = news, A = audit (clean), F = audit that fined the group. Demand: S slow, N normal, B busy.</p>
           <table style={{ maxWidth: 560 }}>
             <thead>
               <tr>
@@ -180,7 +180,7 @@ export function CartelPlayer({ g, emit, roundId, label, practice }: { g: CartelP
           {g.rules.leniency && !finished && (
             <div className="panel row">
               <button className="danger" disabled={!g.canReport} onClick={report}>
-                🚨 Report the cartel
+                Report the cartel
               </button>
               <span className="muted small">{g.canReport ? 'First valid report wins immunity and a reward.' : g.status === 'paused' ? 'Paused.' : 'You reported recently; wait a few periods.'}</span>
             </div>
@@ -218,8 +218,8 @@ export function CartelPlayer({ g, emit, roundId, label, practice }: { g: CartelP
                         {g.rules.showRivalQuotes && <td className="num small">{h.rivals?.map((r) => r.width).join(' · ')}</td>}
                         {g.rules.showGroupVolume && <td className="r num">{h.groupVolume}</td>}
                         <td className="small">
-                          {h.news ? '⚡' : ''}
-                          {h.audit === 'convicted' ? '⚖️' : h.audit === 'clean' ? '🔍' : ''}
+                          {h.news && <span className="mark news-mark">N</span>}
+                          {h.audit === 'convicted' ? <span className="mark fine-mark">F</span> : h.audit === 'clean' ? <span className="mark">A</span> : null}
                         </td>
                       </tr>
                     ))}

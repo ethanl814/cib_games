@@ -11,7 +11,7 @@ export function ConnDot({ status }: { status: ConnStatus }) {
   return (
     <span className="small muted">
       <span className={cx('dot', status === 'online' ? 'on' : 'off')} />
-      {status === 'online' ? 'online' : status}
+      <span className="conn-text">{status === 'online' ? 'online' : status}</span>
     </span>
   );
 }
@@ -25,7 +25,7 @@ export function Countdown({ endsAt, pausedMs, className }: { endsAt: number | nu
   else return <span className={cx('countdown', className)}>--</span>;
   const s = Math.ceil(ms / 1000);
   const text = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `0:${String(s).padStart(2, '0')}`;
-  return <span className={cx('countdown', s <= 5 && endsAt !== null && 'urgent', className)}>{endsAt === null ? `⏸ ${text}` : text}</span>;
+  return <span className={cx('countdown', s <= 5 && endsAt !== null && 'urgent', className)}>{endsAt === null ? `paused ${text}` : text}</span>;
 }
 
 export function StandingsTable({ standings, meId, limit, showPnl = true }: { standings: StandingsView; meId?: string; limit?: number; showPnl?: boolean }) {

@@ -2,15 +2,38 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { Ack, HelloRequest } from '../../shared/types';
 
-// ---- server clock: views carry serverNow so countdowns agree across laptops
+// ---- server clock, so every laptop shows the same countdown
+// NTP-style: ping the server a few times, keep the sample with the shortest round trip, and assume
+// the reply was sent halfway through it. Re-sync every 20 s. Until the first ping returns, views'
+// serverNow gives a rough estimate.
 let clockOffset = 0;
+let bestRtt = Infinity;
+let bestAt = 0;
 export function serverNow(): number {
   return Date.now() + clockOffset;
 }
-function syncClock(serverTime: number) {
-  const fresh = serverTime - Date.now();
-  // ignore tiny jitter, follow real jumps
-  clockOffset = Math.abs(fresh - clockOffset) > 250 ? fresh : clockOffset * 0.8 + fresh * 0.2;
+export function clockQuality(): { offsetMs: number; rttMs: number } {
+  return { offsetMs: Math.round(clockOffset), rttMs: Math.round(bestRtt) };
+}
+function roughSync(serverTime: number) {
+  if (bestRtt !== Infinity) return;
+  clockOffset = serverTime - Date.now();
+}
+async function pingSync(s: Socket, samples = 5) {
+  // older samples go stale (laptops sleep, clocks drift): let a fresh round replace them
+  if (Date.now() - bestAt > 60_000) bestRtt = Infinity;
+  for (let i = 0; i < samples && s.connected; i++) {
+    const t0 = Date.now();
+    const serverTime = await new Promise<number | null>((resolve) => s.timeout(3000).emit('time', null, (err: unknown, t: number) => resolve(err ? null : t)));
+    const t1 = Date.now();
+    if (serverTime === null) continue;
+    const rtt = t1 - t0;
+    if (rtt <= bestRtt) {
+      bestRtt = rtt;
+      bestAt = t1;
+      clockOffset = serverTime + rtt / 2 - t1;
+    }
+  }
 }
 
 export type ConnStatus = 'connecting' | 'online' | 'offline';
@@ -43,14 +66,17 @@ export function useConnection<V extends { serverNow: number }>(getHello: () => H
     s.on('connect', () => {
       setStatus('online');
       sendHello();
+      void pingSync(s);
     });
+    const resync = setInterval(() => void pingSync(s, 3), 20_000);
     s.on('disconnect', () => setStatus('offline'));
     s.io.on('reconnect_attempt', () => setStatus('connecting'));
     s.on('view', (v: V) => {
-      syncClock(v.serverNow);
+      roughSync(v.serverNow);
       setView(v);
     });
     return () => {
+      clearInterval(resync);
       s.disconnect();
       socketRef.current = null;
     };

@@ -36,6 +36,8 @@ export const pegBot: GameBot = {
     if (g.role === 'committee' && g.phase === 'policy' && g.committee) {
       if (bot.memory.acted === key) return;
       bot.memory.acted = key;
+      // a human on the committee runs the policy; bots don't touch the shared draft
+      if (g.current.committee.some((m: { id: string }) => bot.isHuman(m.id))) return;
       const leader = g.current.committee.map((m: { id: string }) => m.id).sort()[0];
       if (leader !== bot.playerId) return;
       const c = g.committee;

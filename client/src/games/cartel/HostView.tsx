@@ -32,7 +32,7 @@ export function CartelHost({ g, cmd, connected }: { g: CartelHostView; cmd: Host
             <div className="muted small">Hidden market now</div>
             <div>
               demand <b>{DEMAND_NAME[g.market.demand[idx]] ?? g.market.demand[idx]}</b>
-              {g.market.news[idx] && <b className="warn"> · ⚡ news</b>}
+              {g.market.news[idx] && <b className="warn"> · news</b>}
             </div>
           </div>
         )}
@@ -40,7 +40,7 @@ export function CartelHost({ g, cmd, connected }: { g: CartelHostView; cmd: Host
         {live && (
           <>
             <button onClick={() => cmd('round.game', { cmd: 'advance' })} title="Resolve the current period immediately">
-              Next period now ⏭
+              Next period now
             </button>
             <span className="row" style={{ gap: 6 }}>
               <input type="number" value={secs} min={3} max={120} style={{ width: 70 }} onChange={(e) => setSecs(e.target.value)} />

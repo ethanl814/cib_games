@@ -1,6 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type {
   Ack,
+  ChatMessage,
+  ChatSettings,
+  HostChatView,
+  PlayerChatView,
   MyRoundResult,
   DraftRound,
   HelloRequest,
@@ -19,11 +23,16 @@ import type {
 } from '../shared/types.js';
 import { GAMES, allGameMeta } from './games/registry.js';
 import type { GameModule } from './games/types.js';
-import { type PairCounts, recordPairs } from './grouping.js';
+import { type PairCounts, pairKey, recordPairs } from './grouping.js';
 import { makeRng, newSeed } from './rng.js';
 import { computeStandings } from './standings.js';
 
 export const SNAPSHOT_VERSION = 1;
+/**
+ * Deadlines are enforced this long after the time players see, so an action sent just before the
+ * bell from a slower laptop or network still counts. Countdowns everywhere show the real deadline.
+ */
+export const LATENCY_GRACE_MS = 250;
 const MAX_PLAYERS = 200;
 
 export interface PlayerRec {
@@ -66,7 +75,16 @@ export interface HubSnapshot {
   draft: DraftRound | null;
   screenMode: ScreenMode;
   weights: Record<string, number>;
+  /** Optional in older backups. */
+  chat?: { nextId: number; room: ChatMessage[]; dms: Record<string, ChatMessage[]> };
+  chatSettings?: ChatSettings;
+  /** Players created as practice bots from the host page. */
+  bots?: PlayerId[];
 }
+
+const MAX_ROOM = 200;
+const MAX_THREAD = 100;
+const CHAT_GAP_MS = 500;
 
 interface Session {
   role: 'player' | 'host' | 'screen' | null;
@@ -94,6 +112,9 @@ function emptySnapshot(now: number): HubSnapshot {
     draft: null,
     screenMode: 'auto',
     weights: {},
+    chat: { nextId: 1, room: [], dms: {} },
+    chatSettings: { enabled: true, dms: true },
+    bots: [],
   };
 }
 
@@ -109,6 +130,8 @@ export class Hub {
   /** Increments on every change; the server uses it to decide when to save and push views. */
   rev = 0;
   notice: string | null = null;
+  /** 'boot' until something is loaded or created; 'reset' after an explicit reset. */
+  emptyReason: 'boot' | 'reset' | null = 'boot';
   private sessions = new Map<string, Session>();
   private hostKeyHash: string;
   private now: () => number;
@@ -129,6 +152,10 @@ export class Hub {
   restore(snap: HubSnapshot, reason: string): void {
     if (!snap || snap.version !== SNAPSHOT_VERSION || !Array.isArray(snap.players)) throw new Error('Not a valid cib_games backup.');
     this.data = { ...emptySnapshot(this.now()), ...snap };
+    this.data.chat ??= { nextId: 1, room: [], dms: {} };
+    this.data.chatSettings ??= { enabled: true, dms: true };
+    this.data.bots ??= [];
+    this.emptyReason = null;
     // older backups may carry a projector mode that no longer exists (e.g. 'standings')
     if (!['auto', 'lobby'].includes(this.data.screenMode)) this.data.screenMode = 'auto';
     const cur = this.currentRound();
@@ -265,6 +292,113 @@ export class Hub {
     return { ok: true, data: { token: p.token, playerId: p.id, name: p.name } };
   }
 
+  // ------------------------------------------------------------ chat
+
+  private lastChatAt = new Map<PlayerId, number>();
+
+  private chatStore() {
+    return (this.data.chat ??= { nextId: 1, room: [], dms: {} });
+  }
+
+  chatSettings(): ChatSettings {
+    return (this.data.chatSettings ??= { enabled: true, dms: true });
+  }
+
+  /** A player sends to the room or privately to one other player. */
+  chat(sid: string, req: { to?: unknown; text?: unknown }): Ack {
+    const s = this.sessions.get(sid);
+    const me = s?.playerId ? this.player(s.playerId) : undefined;
+    if (!me) return { ok: false, error: 'Join first.' };
+    const settings = this.chatSettings();
+    if (!settings.enabled) return { ok: false, error: 'The host has turned chat off.' };
+    const text = String(req?.text ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 300);
+    if (!text) return { ok: false, error: 'Empty message.' };
+    const now = this.now();
+    if (now - (this.lastChatAt.get(me.id) ?? 0) < CHAT_GAP_MS) return { ok: false, error: 'Slow down a little.' };
+    const to = String(req?.to ?? 'room');
+    const store = this.chatStore();
+    const msg: ChatMessage = { id: store.nextId++, from: me.id, fromName: me.name, to: 'room', text, at: now };
+    if (to === 'room') {
+      store.room.push(msg);
+      if (store.room.length > MAX_ROOM) store.room.splice(0, store.room.length - MAX_ROOM);
+    } else {
+      if (!settings.dms) return { ok: false, error: 'Private messages are off right now.' };
+      const other = this.player(to);
+      if (!other || other.id === me.id) return { ok: false, error: 'No such player.' };
+      msg.to = other.id;
+      const key = pairKey(me.id, other.id);
+      const thread = (store.dms[key] ??= []);
+      thread.push(msg);
+      if (thread.length > MAX_THREAD) thread.splice(0, thread.length - MAX_THREAD);
+    }
+    this.lastChatAt.set(me.id, now);
+    this.touch();
+    return { ok: true };
+  }
+
+  private playerChat(pid: PlayerId): PlayerChatView {
+    const store = this.chatStore();
+    const threads: PlayerChatView['threads'] = [];
+    for (const [key, messages] of Object.entries(store.dms)) {
+      const [a, b] = key.split('|');
+      if (a !== pid && b !== pid) continue;
+      const withId = a === pid ? b : a;
+      const other = this.player(withId);
+      if (!other || messages.length === 0) continue;
+      threads.push({ withId, withName: other.name, messages: messages.slice(-60) });
+    }
+    threads.sort((x, y) => (y.messages.at(-1)?.at ?? 0) - (x.messages.at(-1)?.at ?? 0));
+    return {
+      settings: this.chatSettings(),
+      room: store.room.slice(-80),
+      threads,
+      people: this.activePlayers()
+        .filter((p) => p.id !== pid)
+        .map((p) => ({ id: p.id, name: p.name, online: this.isConnected(p.id) }))
+        .sort((x, y) => x.name.localeCompare(y.name)),
+    };
+  }
+
+  private hostChat(): HostChatView {
+    const store = this.chatStore();
+    const name = (id: string) => this.player(id)?.name ?? '(left)';
+    return {
+      settings: this.chatSettings(),
+      room: store.room.slice(-150),
+      dms: Object.entries(store.dms)
+        .filter(([, m]) => m.length > 0)
+        .map(([key, messages]) => {
+          const [a, b] = key.split('|');
+          return { a: name(a), b: name(b), messages: messages.slice(-60) };
+        })
+        .sort((x, y) => (y.messages.at(-1)?.at ?? 0) - (x.messages.at(-1)?.at ?? 0)),
+    };
+  }
+
+  // ------------------------------------------------------------ practice bots
+
+  markBot(pid: PlayerId): void {
+    (this.data.bots ??= []).push(pid);
+    this.touch();
+  }
+
+  /** Remove every practice-bot player. Refused while a live round includes one. */
+  removeBots(): Ack {
+    const ids = new Set(this.data.bots ?? []);
+    if (ids.size === 0) return { ok: true };
+    const live = this.liveRound();
+    if (live && live.participants.some((p) => ids.has(p))) return { ok: false, error: 'Bots are playing in the live round. End it first.' };
+    for (const p of this.data.players) if (ids.has(p.id)) p.removed = true;
+    for (const s of this.sessions.values()) if (s.playerId && ids.has(s.playerId)) s.playerId = null;
+    if (this.data.draft) this.data.draft.lineup.groups = this.data.draft.lineup.groups.map((g) => g.filter((x) => !ids.has(x))).filter((g) => g.length > 0);
+    this.data.bots = [];
+    this.touch();
+    return { ok: true };
+  }
+
   logout(sid: string): Ack {
     const s = this.sessions.get(sid);
     if (s) s.playerId = null;
@@ -289,12 +423,16 @@ export class Hub {
     return res;
   }
 
-  tick(): void {
+  /** Advance the live round's clock. Returns true if something changed (a phase ended). */
+  tick(): boolean {
     const r = this.liveRound();
-    if (!r || r.status !== 'running') return;
+    if (!r || r.status !== 'running') return false;
     const mod = GAMES[r.gameId];
-    if (mod.tick(r.state, this.now())) this.touch();
+    const before = this.rev;
+    // the game sees time slightly behind the real clock: see LATENCY_GRACE_MS
+    if (mod.tick(r.state, this.now() - LATENCY_GRACE_MS)) this.touch();
     this.checkFinished(r);
+    return this.rev !== before;
   }
 
   private checkFinished(r: RoundRec): void {
@@ -537,14 +675,29 @@ export class Hub {
       case 'state.export':
         return { ok: true, data: this.snapshot() };
       case 'state.import': {
-        this.restore(a.snapshot as HubSnapshot, 'Restored from a backup.');
+        this.restore(a.snapshot as HubSnapshot, typeof a.reason === 'string' ? a.reason.slice(0, 200) : 'Restored from a backup.');
         return { ok: true };
       }
       case 'event.reset': {
         if (a.confirm !== 'RESET') return { ok: false, error: 'Type RESET to confirm.' };
         this.data = emptySnapshot(now);
+        this.emptyReason = 'reset';
         for (const sess of this.sessions.values()) sess.playerId = null;
         this.notice = 'Started a fresh event. All players need to join again.';
+        return { ok: true };
+      }
+      case 'chat.settings': {
+        const st = this.chatSettings();
+        if (typeof a.enabled === 'boolean') st.enabled = a.enabled;
+        if (typeof a.dms === 'boolean') st.dms = a.dms;
+        return { ok: true };
+      }
+      case 'chat.announce': {
+        const text = String(a.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        if (!text) return { ok: false, error: 'Empty announcement.' };
+        const store = this.chatStore();
+        store.room.push({ id: store.nextId++, from: 'host', fromName: 'Host', to: 'room', text, at: now, announce: true });
+        if (store.room.length > MAX_ROOM) store.room.splice(0, store.room.length - MAX_ROOM);
         return { ok: true };
       }
       case 'notice.dismiss':
@@ -639,6 +792,7 @@ export class Hub {
         inRound,
         game: inRound && r && mod && r.status !== 'aborted' ? mod.playerView(r.state, p!.id, now) : null,
         myRounds: p ? this.myRounds(p.id) : [],
+        chat: p ? this.playerChat(p.id) : null,
       };
       return payload;
     }
@@ -658,12 +812,14 @@ export class Hub {
       serverNow: now,
       eventId: this.data.eventId,
       isEmpty: this.isEmpty(),
+      emptyReason: this.isEmpty() ? this.emptyReason : null,
       players: this.activePlayers().map((p) => ({
         id: p.id,
         name: p.name,
         connected: this.isConnected(p.id),
         sittingOut: p.sittingOut,
         joinedAt: p.joinedAt,
+        bot: (this.data.bots ?? []).includes(p.id),
       })),
       games: allGameMeta(),
       draft: this.data.draft,
@@ -673,6 +829,7 @@ export class Hub {
       standings: standings ?? this.standings(),
       screenMode: this.data.screenMode,
       notice: this.notice,
+      chat: this.hostChat(),
     };
     return payload;
   }

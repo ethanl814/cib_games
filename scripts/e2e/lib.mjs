@@ -12,6 +12,15 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 // Playwright isn't a project dependency (it's large); use a globally installed copy.
+export function loadPlaywright() {
+  try {
+    return createRequire(import.meta.url)('playwright');
+  } catch {
+    console.error('Browser checks need Playwright: npm i -g playwright && npx playwright install chromium');
+    process.exit(1);
+  }
+}
+
 export function loadChromium() {
   try {
     return createRequire(import.meta.url)('playwright').chromium;
@@ -61,6 +70,7 @@ export async function createContext({ name, url, players = 12, out = 'e2e-shots'
   const browser = await chromium.launch();
   const errors = [];
   const contexts = [];
+  const promptAnswers = [];
 
   const ctx = {
     name,
@@ -82,8 +92,42 @@ export async function createContext({ name, url, players = 12, out = 'e2e-shots'
         if (expectingOutage && RECONNECT_NOISE.test(m.text())) return;
         errors.push(`${label} console: ${m.text()}`);
       });
+      page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(promptAnswers.shift() ?? '') : d.accept()));
+      return page;
+    },
+    /** The next window.prompt() on any page gets this answer (confirms are always accepted). */
+    answerNextPrompt(text) {
+      promptAnswers.push(text);
+    },
+    /** A page in an emulated phone/tablet (Playwright device name, e.g. 'iPhone 13', 'Pixel 7'). */
+    async newDevicePage(device, label) {
+      const { devices } = loadPlaywright();
+      const bctx = await browser.newContext({ ...devices[device] });
+      contexts.push(bctx);
+      const page = await bctx.newPage();
+      page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
+      page.on('console', (m) => m.type() === 'error' && !(expectingOutage && RECONNECT_NOISE.test(m.text())) && errors.push(`${label} console: ${m.text()}`));
       page.on('dialog', (d) => d.accept());
       return page;
+    },
+    /** Fill the join form on `page`. Returns the error text shown, or null if it got in. */
+    async join(page, name, pin) {
+      // read the error box in one step inside the page: it disappears as soon as a join succeeds
+      const errText = () => page.evaluate(() => (document.querySelector('.join .error')?.textContent ?? '').trim()).catch(() => '');
+      const before = await errText();
+      await page.getByPlaceholder('e.g. Alex K').fill(name);
+      await page.getByPlaceholder('••••').fill(pin);
+      await page.getByRole('button', { name: 'Join' }).click();
+      const inOk = page.getByText("You're in").or(page.getByText('You’re in')).or(page.getByRole('button', { name: 'Switch' })).first();
+      const t0 = Date.now();
+      while (Date.now() - t0 < 10_000) {
+        if (await inOk.isVisible().catch(() => false)) return null;
+        const now = await errText();
+        // a new error, or the same error again once the request has clearly come back
+        if (now && (now !== before || Date.now() - t0 > 1500)) return now;
+        await page.waitForTimeout(100);
+      }
+      throw new Error(`join of ${name} neither succeeded nor failed`);
     },
     async openScreen() {
       const page = await ctx.newPage({ width: 1920, height: 1080 }, 'screen');
@@ -111,6 +155,33 @@ export async function createContext({ name, url, players = 12, out = 'e2e-shots'
         }),
       );
       return pages;
+    },
+    /** Elements that stick out past the right edge of the screen (sideways scrolling on phones). */
+    async overflow(page) {
+      return page.evaluate(() => {
+        const vw = window.innerWidth;
+        const out = [];
+        for (const el of document.querySelectorAll('body *')) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || r.right <= vw + 1) continue;
+          // skip anything inside a horizontally scrollable box: that's intended
+          let p = el.parentElement;
+          let clipped = false;
+          while (p && p !== document.body) {
+            const cs = getComputedStyle(p);
+            if (['auto', 'scroll', 'hidden', 'clip'].includes(cs.overflowX) && p.getBoundingClientRect().right <= vw + 1) {
+              clipped = true;
+              break;
+            }
+            p = p.parentElement;
+          }
+          const parentWide = el.parentElement && el.parentElement.getBoundingClientRect().right > vw + 1;
+          if (!clipped && !parentWide) out.push(`${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''} right=${Math.round(r.right)} (screen ${vw})`);
+        }
+        const sw = document.documentElement.scrollWidth;
+        if (sw > vw + 1 && out.length === 0) out.push(`page is ${sw}px wide on a ${vw}px screen`);
+        return out.slice(0, 10);
+      });
     },
     /** Kill the server and start an EMPTY one on the same address (what a Render restart does). */
     async crashAndRestartEmpty() {

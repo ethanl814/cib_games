@@ -71,8 +71,8 @@ export function Heatmap({
               <td className="name muted small">news / audit</td>
               {periods.map((p) => (
                 <td key={p.period} className="marker" title={p.audit ? (p.audit.convicted ? 'Audit: convicted' : 'Audit: clean') : undefined}>
-                  {p.news ? '⚡' : ''}
-                  {p.audit ? (p.audit.convicted ? '⚖️' : '🔍') : ''}
+                  {p.news && <span className="mark news-mark">N</span>}
+                  {p.audit ? p.audit.convicted ? <span className="mark fine-mark">F</span> : <span className="mark">A</span> : null}
                 </td>
               ))}
             </tr>
@@ -102,9 +102,9 @@ export function Sparkline({ points, max, width = 320, height = 70 }: { points: {
   const last = points[points.length - 1];
   return (
     <svg className="sparkline" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      <line x1={0} x2={width} y1={y(1)} y2={y(1)} stroke="#22324d" strokeDasharray="4 4" />
-      <path d={d} fill="none" stroke="#34d399" strokeWidth={2.5} />
-      <circle cx={x(points.length - 1)} cy={y(last.avgBest)} r={4} fill="#34d399" />
+      <line x1={0} x2={width} y1={y(1)} y2={y(1)} stroke="#2b2f35" strokeDasharray="4 4" />
+      <path d={d} fill="none" stroke="#46b98a" strokeWidth={2.5} />
+      <circle cx={x(points.length - 1)} cy={y(last.avgBest)} r={4} fill="#46b98a" />
     </svg>
   );
 }

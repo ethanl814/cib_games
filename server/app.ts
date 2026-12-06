@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { Server as IOServer, type Socket } from 'socket.io';
 import type { Ack } from '../shared/types.js';
+import { BotManager } from './bots.js';
 import { Hub, type HubSnapshot } from './hub.js';
 
 export interface StartOptions {
@@ -151,13 +152,32 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     };
   }
 
+  let listenPort = opts.port;
+  const bots = new BotManager(hub, () => `http://127.0.0.1:${listenPort}`);
+
   io.on('connection', (sock) => {
     hub.connect(sock.id);
     sockets.set(sock.id, sock);
+    // clock sync: browsers measure round trips against this to agree on countdowns
+    sock.on('time', (_req: unknown, ack?: (t: number) => void) => {
+      if (typeof ack === 'function') ack(Date.now());
+    });
     sock.on('hello', handler(sock, (req: any) => hub.hello(sock.id, req), true));
     sock.on('join', handler(sock, (req: any) => hub.join(sock.id, req), true));
     sock.on('logout', handler(sock, () => hub.logout(sock.id), true));
     sock.on('action', handler(sock, (req: any) => hub.playerAction(sock.id, req)));
+    sock.on('chat', handler(sock, (req: any) => hub.chat(sock.id, req)));
+    // practice bots: async (they connect back to this server), host only
+    sock.on('bots', async (req: any, ack?: AckFn) => {
+      let res: Ack<unknown>;
+      if (!hub.isHost(sock.id)) res = { ok: false, error: 'Host only.' };
+      else if (req?.cmd === 'add') res = await bots.add(Number(req?.n ?? 5));
+      else if (req?.cmd === 'remove') res = bots.remove();
+      else res = { ok: false, error: 'Unknown bots command.' };
+      sendTo(sock.id);
+      if (hub.rev !== lastBroadcastRev) queueFlush();
+      if (typeof ack === 'function') ack(res);
+    });
     sock.on('host', handler(sock, (req: any) => hub.hostCommand(sock.id, String(req?.cmd), req?.args)));
     sock.on('disconnect', () => {
       hub.disconnect(sock.id);
@@ -168,10 +188,12 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   });
 
   // ---- game clock, periodic resend, autosave
+  // A phase ending on the clock is pushed to every screen at once (not throttled), so everyone
+  // sees the new phase together; these happen a few times a minute at most.
   const tickTimer = setInterval(() => {
-    hub.tick();
-    if (hub.rev !== lastBroadcastRev) queueFlush();
-  }, opts.tickMs ?? 100);
+    if (hub.tick()) flush();
+    else if (hub.rev !== lastBroadcastRev) queueFlush();
+  }, opts.tickMs ?? 50);
   const resendTimer = setInterval(() => flush(true), 10_000);
 
   let lastSavedRev = -1;
@@ -202,6 +224,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
 
   await new Promise<void>((resolve) => http.listen(opts.port, resolve));
   const port = (http.address() as AddressInfo).port;
+  listenPort = port;
   const url = `http://localhost:${port}`;
 
   return {
@@ -216,6 +239,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       clearInterval(resendTimer);
       clearInterval(saveTimer);
       if (flushTimer) clearTimeout(flushTimer);
+      bots.close();
       try {
         saveNow();
       } catch {

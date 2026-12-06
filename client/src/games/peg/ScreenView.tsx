@@ -77,7 +77,7 @@ function Live({ g }: { g: PegScreenView }) {
             <div className="value">?</div>
           </div>
         </div>
-        <div className={cx('peg-statement', 'big', ep.statement && 'issued')}>📣 {statementText(ep.statement)}</div>
+        <div className={cx('peg-statement', 'big', ep.statement && 'issued')}>{statementText(ep.statement)}</div>
         <div className="panel">
           <h3>Attack pressure each round (share of all speculator capacity)</h3>
           <PressureBars rounds={ep.rounds} totalRounds={g.roundsPerEpisode} width={1080} height={330} font={20} maxBar={170} />
@@ -128,7 +128,7 @@ function Reveal({ g }: { g: PegScreenView }) {
           <div style={{ fontSize: '1.4rem' }}>
             Score <b className={pnlClass(rv.committeeScore)}>{money(rv.committeeScore)}</b>
           </div>
-          {rv.statement && <div className="small muted">📣 They said: {statementText(rv.statement)}</div>}
+          {rv.statement && <div className="small muted">They said: {statementText(rv.statement)}</div>}
         </div>
       </div>
       <div className="panel">

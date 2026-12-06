@@ -102,7 +102,7 @@ function PublicBoard({ g }: { g: PegPlayerView }) {
           <div className="value">{ep.reservesLeft === null ? 'secret' : ep.reservesLeft.toFixed(2)}</div>
         </div>
       </div>
-      <div className={cx('peg-statement', ep.statement && 'issued')}>📣 {statementText(ep.statement)}</div>
+      <div className={cx('peg-statement', ep.statement && 'issued')}>{statementText(ep.statement)}</div>
       <PressureBars rounds={ep.rounds} totalRounds={g.roundsPerEpisode} width={500} height={130} />
       <HistoryTable rounds={ep.rounds} compact />
     </div>
@@ -235,7 +235,7 @@ function CommitteeConsole({ g, act }: { g: PegPlayerView; act: (a: unknown) => P
             <div>
               <div className="muted small">Public statement (once per episode; the server publishes a true interval containing θ)</div>
               {ep.statement ? (
-                <div className="peg-statement issued">📣 Already said: {statementText(ep.statement)}</div>
+                <div className="peg-statement issued">Already said: {statementText(ep.statement)}</div>
               ) : r.statementAllowed ? (
                 <div className="row" style={{ marginTop: 4 }}>
                   <button className={cx('small', draft.statement === null && 'active')} onClick={() => void act({ type: 'draft', statement: null })}>
@@ -259,7 +259,7 @@ function CommitteeConsole({ g, act }: { g: PegPlayerView; act: (a: unknown) => P
             </div>
             <div className="row">
               <button className="primary" onClick={() => void act({ type: 'submit' })}>
-                ✔ Lock in policy
+                Lock in policy
               </button>
               <button
                 className="danger"

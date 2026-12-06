@@ -98,8 +98,8 @@ describe('Throw with 15 players', () => {
       expect(Math.abs(total - bonus)).toBeLessThan(0.06);
       expect(t.result.pay.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(100, 6);
     }
-    // after the reveal everyone at a table sees all its hidden cards
-    await sleep(300);
+    // after the reveal everyone at a table sees all its hidden cards (once the broadcast reaches them)
+    await waitFor(() => !!(bots[0].view?.game as any)?.result, 5000, 'reveal reaches the player');
     const v = bots[0].view!.game as any;
     expect(v.result).not.toBeNull();
     expect(v.seats.every((s: any) => s.hidden !== null)).toBe(true);

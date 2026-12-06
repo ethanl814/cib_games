@@ -34,7 +34,7 @@ export function RunOfShow({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
       <ol className="ros-list">
         {steps.map((s, i) => (
           <li key={`${s.gameId}:${s.presetId}`} className={cx('ros-step', s.done && 'done', i === nextIdx && !s.isLive && 'next', s.isLive && 'live', !s.available && 'na')}>
-            <span className="ros-mark">{s.done ? '✓' : s.isLive ? '●' : i === nextIdx ? '▶' : '·'}</span>
+            <span className="ros-mark">{s.done ? '✓' : s.isLive ? '●' : i === nextIdx ? '→' : ''}</span>
             <div className="ros-body">
               <div>
                 <b>{s.title}</b> <span className="muted small">~{s.minutes} min</span>

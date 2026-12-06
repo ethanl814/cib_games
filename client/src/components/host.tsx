@@ -114,7 +114,7 @@ export function LineupEditor({
           {lineup.groups.length === 1 ? '' : 's'}
         </b>
         <button className="small" onClick={onReshuffle} title="New random groups, avoiding repeat pairings">
-          🔀 Reshuffle
+          Reshuffle
         </button>
         {missing.length > 0 && (
           <button className="small primary" onClick={onAddMissing}>
@@ -142,7 +142,7 @@ export function LineupEditor({
                     </option>
                   ))}
                   <option value={lineup.groups.length}>→ new</option>
-                  <option value={-1}>✕ remove</option>
+                  <option value={-1}>remove</option>
                 </select>
               </div>
             ))}

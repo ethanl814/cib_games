@@ -1,6 +1,6 @@
 // Spread Cartel in real browsers: join through the UI, tutorial round (quote, chat, keyboard,
 // reload mid-round), reveal, a scored Standard round, private standings, then a server
-// crash that comes back empty and a one-click restore from the host's browser backup.
+// crash that comes back empty and is restored automatically from the host's browser backup.
 
 export async function run(ctx) {
   const { step, shot } = ctx;
@@ -91,16 +91,14 @@ export async function run(ctx) {
   await shot(host, 'host-3-after');
 
   if (ctx.managed) {
-    step('crash: the server dies and comes back EMPTY (as on Render free tier); host restores from the browser backup');
+    step('crash: the server dies and comes back EMPTY (as on Render free tier); the host page restores it automatically');
     await host.waitForTimeout(11_000); // let the 10 s browser backup capture the latest round
     await ctx.crashAndRestartEmpty();
-    await host.getByRole('button', { name: 'Restore backup' }).waitFor({ timeout: 20_000 });
-    await shot(host, 'host-4-restore-banner');
-    await host.getByRole('button', { name: 'Restore backup' }).click();
-    // N players plus the late joiner from the privacy check
+    await host.getByText('restored automatically').waitFor({ timeout: 25_000 });
+    await shot(host, 'host-4-auto-restored');
+    // N players plus the late joiner from the privacy check, all back without touching anything
     await host.getByText(`${N + 1} online / ${N + 1}`).waitFor({ timeout: 15_000 });
-    // players reconnect by themselves with their saved tokens, no clicks
-    await Promise.all(players.map((p) => p.getByRole('button', { name: 'switch' }).waitFor({ timeout: 15_000 })));
+    await Promise.all(players.map((p) => p.getByRole('button', { name: 'Switch' }).waitFor({ timeout: 15_000 })));
     await screen.getByText('Round results').waitFor({ timeout: 10_000 });
     if ((await host.locator('text=Round 1: Standard').count()) < 1) throw new Error('restored rounds missing');
     ctx.endOutage();

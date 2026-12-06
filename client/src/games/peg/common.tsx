@@ -60,8 +60,8 @@ export function PressureBars({
     <svg className="peg-bars" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       {[0, 0.5, 1].map((t) => (
         <g key={t}>
-          <line x1={left - 4} x2={width} y1={y(t)} y2={y(t)} stroke="#22324d" strokeDasharray={t === 0 ? undefined : '3 4'} />
-          <text x={left - 8} y={y(t) + font * 0.35} textAnchor="end" fontSize={font} fill="#8a9bb5">
+          <line x1={left - 4} x2={width} y1={y(t)} y2={y(t)} stroke="#2b2f35" strokeDasharray={t === 0 ? undefined : '3 4'} />
+          <text x={left - 8} y={y(t) + font * 0.35} textAnchor="end" fontSize={font} fill="#9198a1">
             {t * 100}%
           </text>
         </g>
@@ -72,16 +72,16 @@ export function PressureBars({
         const a = r?.A ?? null;
         return (
           <g key={i}>
-            {a !== null && <rect x={x} y={y(a)} width={barWidth} height={Math.max(1, y(0) - y(a))} rx={4} fill={r!.broke ? '#ef4444' : '#38bdf8'} opacity={0.9} />}
-            {a === null && r && <rect x={x} y={y(0.02)} width={barWidth} height={y(0) - y(0.02)} rx={3} fill="#334155" />}
+            {a !== null && <rect x={x} y={y(a)} width={barWidth} height={Math.max(1, y(0) - y(a))} rx={4} fill={r!.broke ? '#d9534b' : '#5aa9d6'} opacity={0.9} />}
+            {a === null && r && <rect x={x} y={y(0.02)} width={barWidth} height={y(0) - y(0.02)} rx={3} fill="#3a3f46" />}
             {theta !== null && r && (
-              <line x1={x - 4} x2={x + barWidth + 4} y1={y(theta + (r.reservesUsed ?? 0))} y2={y(theta + (r.reservesUsed ?? 0))} stroke="#fbbf24" strokeWidth={Math.max(2.5, font / 5)} />
+              <line x1={x - 4} x2={x + barWidth + 4} y1={y(theta + (r.reservesUsed ?? 0))} y2={y(theta + (r.reservesUsed ?? 0))} stroke="#d9a441" strokeWidth={Math.max(2.5, font / 5)} />
             )}
-            <text x={x + barWidth / 2} y={height - font * 0.4} textAnchor="middle" fontSize={font} fill="#8a9bb5">
+            <text x={x + barWidth / 2} y={height - font * 0.4} textAnchor="middle" fontSize={font} fill="#9198a1">
               {r ? `R${i + 1} · ${r.rate}%` : `R${i + 1}`}
             </text>
             {a !== null && (
-              <text x={x + barWidth / 2} y={y(a) - font * 0.45} textAnchor="middle" fontSize={font * 1.1} fontWeight={700} fill="#e6edf7">
+              <text x={x + barWidth / 2} y={y(a) - font * 0.45} textAnchor="middle" fontSize={font * 1.1} fontWeight={700} fill="#e7e8ea">
                 {Math.round(a * 100)}%
               </text>
             )}
@@ -95,7 +95,7 @@ export function PressureBars({
 /** Anonymous end-of-episode picture: every speculator's signal, coloured by how hard they attacked; θ marked. */
 /** Colour for an average attack size: grey (never) through yellow to red (all in). */
 export function attackColor(a: number): string {
-  if (a <= 0.001) return '#64748b';
+  if (a <= 0.001) return '#6b7280';
   return `hsl(${Math.round(55 - 55 * a)} 92% ${Math.round(62 - 12 * a)}%)`;
 }
 
@@ -133,20 +133,20 @@ export function SignalStrip({
   const legend = [0, 0.25, 0.5, 0.75, 1];
   return (
     <svg className="peg-strip" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      <line x1={pad} x2={width - pad} y1={axisY} y2={axisY} stroke="#334155" />
+      <line x1={pad} x2={width - pad} y1={axisY} y2={axisY} stroke="#3a3f46" />
       {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <text key={t} x={x(t)} y={axisY + font * 1.2} textAnchor="middle" fontSize={font} fill="#8a9bb5">
+        <text key={t} x={x(t)} y={axisY + font * 1.2} textAnchor="middle" fontSize={font} fill="#9198a1">
           {t.toFixed(2)}
         </text>
       ))}
-      <line x1={x(theta)} x2={x(theta)} y1={font * 1.4} y2={axisY} stroke="#fbbf24" strokeWidth={3} />
-      <text x={x(theta) + 6} y={font * 1.1} fontSize={font * 1.1} fontWeight={700} fill="#fbbf24">
+      <line x1={x(theta)} x2={x(theta)} y1={font * 1.4} y2={axisY} stroke="#d9a441" strokeWidth={3} />
+      <text x={x(theta) + 6} y={font * 1.1} fontSize={font * 1.1} fontWeight={700} fill="#d9a441">
         θ = {theta.toFixed(2)}
       </text>
       {mySignal !== null && (
         <>
-          <line x1={x(mySignal)} x2={x(mySignal)} y1={font * 1.4} y2={axisY} stroke="#34d399" strokeDasharray="4 3" strokeWidth={2} />
-          <text x={x(mySignal) - 6} y={font * 1.1} textAnchor="end" fontSize={font} fill="#34d399">
+          <line x1={x(mySignal)} x2={x(mySignal)} y1={font * 1.4} y2={axisY} stroke="#46b98a" strokeDasharray="4 3" strokeWidth={2} />
+          <text x={x(mySignal) - 6} y={font * 1.1} textAnchor="end" fontSize={font} fill="#46b98a">
             you
           </text>
         </>
@@ -160,7 +160,7 @@ export function SignalStrip({
       {legend.map((a, i) => (
         <g key={a} transform={`translate(${width - pad - (legend.length - i) * font * 3.4}, ${height - font * 0.3})`}>
           <circle cx={0} cy={-font * 0.35} r={font * 0.4} fill={attackColor(a)} />
-          <text x={font * 0.6} y={0} fontSize={font * 0.9} fill="#8a9bb5">
+          <text x={font * 0.6} y={0} fontSize={font * 0.9} fill="#9198a1">
             {Math.round(a * 100)}%
           </text>
         </g>
@@ -187,7 +187,7 @@ export function HistoryTable({ rounds, compact = false }: { rounds: PegPublicEpi
           <tr key={r.round}>
             <td className="num">
               {r.round}
-              {r.statementIssued ? ' 📣' : ''}
+              {r.statementIssued ? ' · statement' : ''}
             </td>
             <td className="r num">{r.rate}%</td>
             <td className="r num">{r.reservesUsed === null ? 'secret' : r.reservesUsed.toFixed(2)}</td>

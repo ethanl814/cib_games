@@ -38,7 +38,7 @@ export function CartelScreen({ g, label, practice }: { g: CartelScreenView; labe
         )}
       </div>
 
-      {g.newsNow && <div className="news">⚡ News is out: informed traders are active this period.</div>}
+      {g.newsNow && <div className="news">News is out: informed traders are active this period.</div>}
 
       {!finished ? (
         <div className="screen-fill" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }}>

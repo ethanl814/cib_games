@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerPayload } from '../../../shared/types';
 import { ConnDot, ConnectionBanner } from '../components/common';
+import { Sidebar, useSidebar } from '../components/Sidebar';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
 import { cx, money, pnlClass } from '../util';
@@ -32,6 +33,14 @@ export function PlayerApp() {
   }
 
   const ui = v?.round ? GAME_UI[v.round.gameId] : undefined;
+  const side = useSidebar(v);
+  const live = !!(v?.round && (v.round.status === 'running' || v.round.status === 'paused'));
+  const practiceLive = !!(v?.inRound && v.round?.practice && live);
+
+  // the host's latest announcement, shown once at the top until dismissed (or 2 minutes old)
+  const [dismissed, setDismissed] = useState(0);
+  const announce = v?.chat?.room.filter((m) => m.announce).at(-1);
+  const showAnnounce = announce && announce.id > dismissed && Date.now() - announce.at < 120_000;
 
   return (
     <>
@@ -41,17 +50,37 @@ export function PlayerApp() {
         </div>
         <div className="spacer" />
         {v?.me && (
-          <span>
-            <b>{v.me.name}</b>{' '}
-            <button className="small" onClick={logout}>
-              switch
+          <>
+            <button className={cx('small', side.tab === 'rules' && 'active')} onClick={() => side.setTab(side.tab === 'rules' ? null : 'rules')}>
+              Rules
             </button>
-          </span>
+            <button className={cx('small', side.tab === 'chat' && 'active')} onClick={() => side.setTab(side.tab === 'chat' ? null : 'chat')}>
+              Chat{side.totalUnread > 0 && <span className="count">{side.totalUnread}</span>}
+            </button>
+            <span className="who">
+              <b>{v.me.name}</b>{' '}
+              <button className="small ghost" onClick={logout}>
+                Switch
+              </button>
+            </span>
+          </>
         )}
         <ConnDot status={conn.status} />
       </div>
       <ConnectionBanner status={conn.status} />
-      <div className="page">
+      {v?.me && side.tab && <Sidebar v={v} emit={conn.emit} tab={side.tab} setTab={side.setTab} unread={side.unread} mark={side.mark} />}
+      <div className={cx('page', v?.me && side.tab && 'with-sidebar')}>
+        {showAnnounce && (
+          <div className="banner info">
+            <span style={{ flex: 1 }}>
+              <b>Host:</b> {announce!.text}
+            </span>
+            <button className="small" onClick={() => setDismissed(announce!.id)}>
+              OK
+            </button>
+          </div>
+        )}
+        {practiceLive && <div className="practice-strip">Practice round: play it for real, nothing counts.</div>}
         {!v ? (
           <p className="muted">Connecting…</p>
         ) : !v.me ? (

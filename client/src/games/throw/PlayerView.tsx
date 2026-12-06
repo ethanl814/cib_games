@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Ack } from '../../../../shared/types';
 import { Countdown } from '../../components/common';
 import { cx, money, pnlClass } from '../../util';
@@ -8,6 +8,13 @@ type Emit = (event: string, payload?: unknown) => Promise<Ack>;
 type Seat = ThrowPlayerView['seats'][number];
 
 export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPlayerView; emit: Emit; roundId: string; label: string; practice: boolean }) {
+  // On a phone the seats scroll sideways: start the row at your own seat (no effect on wide screens).
+  const seatsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = seatsRef.current;
+    const mine = row?.querySelector<HTMLElement>('.throw-seat.mine');
+    if (row && mine && row.scrollWidth > row.clientWidth) row.scrollLeft = mine.offsetLeft - row.offsetLeft - 8;
+  }, [g.mySeat, g.hand]);
   const [error, setError] = useState<string | null>(null);
   const [entry, setEntry] = useState<Record<number, { price: string; qty: string }>>({});
   const [rulesOpen, setRulesOpen] = useState(g.hand <= 1 && g.drawRound === 0);
@@ -84,7 +91,7 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
 
       {g.result && <Reveal g={g} />}
 
-      <div className="throw-seats" style={{ gridTemplateColumns: `repeat(${g.seats.length}, minmax(0, 1fr))` }}>
+      <div ref={seatsRef} className="throw-seats" style={{ gridTemplateColumns: `repeat(${g.seats.length}, minmax(0, 1fr))`, ['--seat-count' as string]: g.seats.length }}>
         {g.seats.map((seat) => (
           <SeatColumn
             key={seat.index}
