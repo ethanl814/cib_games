@@ -5,8 +5,9 @@ Everything the host needs on the night, in order. Game rules and debrief notes l
 ## A week before
 
 - Deploy (README → *Put it online*). Note the address and the `HOST_KEY`.
-- Rehearse once on the real address: open `/host`, `/screen`, and `/` on your phone, then fill the room with bots: `npm run bots -- --url https://<address> --n 14`. Play a round of each game. Then *Backup & reset → Reset event*.
-- Decide the projector setup: one laptop drives the projector with `/screen` full-screen (F11); you run `/host` on a second laptop (or a second browser window on another screen).
+- **Walk through it alone:** host page → *Practice bots* → 11 → *Add*; join as yourself in a private window; open `/screen` in another tab; run *Tonight's plan*. Then *Remove* the bots and *Backup & reset → Reset event*.
+- Try the site once in Safari on a Mac and on an iPhone (the automated checks used Chrome).
+- Decide the projector setup: one laptop drives the projector with `/screen` full-screen (F11); you run `/host` on a second laptop or another screen. Never project the host page: it shows the private standings.
 
 ## 30 minutes before
 
@@ -20,6 +21,7 @@ Everything the host needs on the night, in order. Game rules and debrief notes l
 - Players open the address on the projector, pick a name (as they want it on the leaderboard) and a 4-digit PIN.
 - Watch the player list on the host page fill up (green dot = online). Fix typos with `⋯ → Rename`.
 - Tell everyone: *keep this tab open; if your laptop dies, log in again anywhere with the same name and PIN.*
+- Point out **Rules** and **Chat** in the top bar: rules for the current game any time, a room chat and private messages. Talking out loud is encouraged too.
 
 ## Running each game
 
@@ -28,7 +30,7 @@ Follow **Tonight's plan** at the top of the host page. It lists the nine rounds 
 1. **Set up** on the highlighted step.
 2. Look at the groups / tables / committees. Late arrivals: *+ Add N new players*. Someone leaving: `out` next to their name before you start.
 3. **Start round.** The projector switches to the game by itself.
-4. During the round you can pause, skip ahead (the game's *now ⏭* button), change the timer, end early (what's done counts) or abort (nothing counts).
+4. During the round you can pause, skip ahead (the game's *Next … now* button), change the timer, end early (what's done counts) or abort (nothing counts).
 5. When it ends, the projector shows the reveal: this is the moment to debrief.
 6. Between games: projector → *Join screen* (or leave the last reveal up).
 
@@ -46,7 +48,7 @@ Follow **Tonight's plan** at the top of the host page. It lists the nine rounds 
 | 9 | The Peg · Main game (everyone sits on a committee once) | 25 | ✓ |
 | – | final reveal: read the top places from your host page | 5 | |
 
-About two hours with debriefs. Short on time? Use the *now ⏭* button, drop Throw Block 3, or end The Peg early (completed episodes count, but players whose committee hasn't served yet miss their committee points). Rules, numbers and debrief notes per game are in `docs/games/`.
+About two hours with debriefs. Short on time? Use the *Next … now* button, drop Throw Block 3, or end The Peg early (completed episodes count, but players whose committee hasn't served yet miss their committee points). Rules, numbers and debrief notes per game are in `docs/games/`.
 
 ## When something goes wrong
 
@@ -58,7 +60,9 @@ About two hours with debriefs. Short on time? Use the *now ⏭* button, drop Thr
 | Someone joined twice under two names | Host → `⋯ → Remove` on the extra one (only between rounds). |
 | Round started with the wrong settings | *Abort* (nothing counts) and start again. |
 | A practice round got scored, or vice versa | *Rounds played* → tick or untick *scored*. |
-| The server restarted (everyone sees "Connecting…", then the host page shows *Restore backup*) | Click **Restore backup**. Players reconnect by themselves. A live round comes back paused: press *Resume*. |
+| The server restarted (everyone briefly sees "Connecting…") | Nothing: your host page restores the event by itself and players reconnect with the same login. A live round comes back paused: press *Resume*. If a banner offers *Restore backup* instead, click it. |
+| Chat gets out of hand | Host page → *Chat* → untick *Private messages on* or *Chat on*. |
+| You want to tell everyone something | Host page → *Chat* → type it → *Announce*. It pops up on every player's screen. |
 | The site is slow to load the first time | The free server was asleep. Wait ~1 minute. |
 | Campus Wi-Fi blocks the site | Have people connect their laptop to their phone's hotspot. |
 | You lost the host key | Render dashboard → the service → *Environment* → `HOST_KEY`. |
