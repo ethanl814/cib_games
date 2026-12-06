@@ -45,8 +45,8 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
         <div style={{ flex: 1 }} />
         <div className="throw-head-stat">
           <div className="muted small" title="Profit from the hands already finished">Profit so far</div>
-          <div className={cx('num', pnlClass(finished ? g.cash : g.roundPnl))} style={{ fontWeight: 700 }}>
-            {money(finished ? g.cash : g.roundPnl)}
+          <div className={cx('num', pnlClass(finished || g.phase === 'settle' ? g.cash : g.roundPnl))} style={{ fontWeight: 700 }}>
+            {money(finished || g.phase === 'settle' ? g.cash : g.roundPnl)}
           </div>
         </div>
         {!finished && g.phase !== 'settle' && (
@@ -89,7 +89,7 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
               <button className={cx('throw-stand', me.myDecision === 'stop' && 'chosen')} onClick={() => act({ type: 'decide', choice: 'stop' })}>
                 STOP
               </button>
-              <span className="muted small">{me.myDecision ? `You chose ${me.myDecision.toUpperCase()} (you can change until the bell)` : `No choice = roll while under ${g.rules.houseRollBelow}`}</span>
+              <span className="muted small">{me.myDecision ? `You chose ${me.myDecision.toUpperCase()} (you can change it until time runs out)` : `No choice = roll while under ${g.rules.houseRollBelow}`}</span>
             </>
           ) : (
             <span className="muted">Owners are choosing to roll or stop. Trading stays open.</span>
@@ -120,7 +120,7 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
             Sum of best bids <b className="num">{g.sumBids ?? '–'}</b> · sum of best asks <b className="num">{g.sumAsks ?? '–'}</b>
           </div>
           <div className="muted small" style={{ marginTop: 2 }}>
-            One seat always pays 100. {g.sumBids !== null && g.sumBids > 100 ? <b className="pos">Bids add to over 100: sell them all!</b> : g.sumAsks !== null && g.sumAsks < 100 ? <b className="pos">Asks add to under 100: buy them all!</b> : 'No free lunch right now.'}
+            One seat always pays 100. {g.sumBids !== null && g.sumBids > 100 ? <b className="pos">Bids add to over 100: selling every seat locks in a profit (if you can).</b> : g.sumAsks !== null && g.sumAsks < 100 ? <b className="pos">Asks add to under 100: buying every seat locks in a profit.</b> : 'No free lunch right now.'}
           </div>
           {g.myHistory.length > 0 && (
             <div className="small" style={{ marginTop: 8 }}>
@@ -335,11 +335,11 @@ function SeatColumn({
         </button>
       </div>
       <div className="throw-entry">
-        <button className="small" disabled={!g.canTrade || seat.bestAsk === null || seat.cap.buy === 0} onClick={() => seat.bestAsk !== null && place('buy', seat.bestAsk, true)} title="Buy now at the best offer">
-          {seat.bestAsk !== null ? `Buy at ${seat.bestAsk}` : 'Buy'}
+        <button className="small" disabled={!g.canTrade || seat.takeAsk === null || seat.cap.buy === 0} onClick={() => seat.takeAsk !== null && place('buy', seat.takeAsk, true)} title="Buy now at the best offer from someone else">
+          {seat.takeAsk !== null ? `Buy at ${seat.takeAsk}` : 'Buy'}
         </button>
-        <button className="small" disabled={!g.canTrade || seat.bestBid === null || seat.cap.sell === 0} onClick={() => seat.bestBid !== null && place('sell', seat.bestBid, true)} title="Sell now at the best bid">
-          {seat.bestBid !== null ? `Sell at ${seat.bestBid}` : 'Sell'}
+        <button className="small" disabled={!g.canTrade || seat.takeBid === null || seat.cap.sell === 0} onClick={() => seat.takeBid !== null && place('sell', seat.takeBid, true)} title="Sell now at the best bid from someone else">
+          {seat.takeBid !== null ? `Sell at ${seat.takeBid}` : 'Sell'}
         </button>
       </div>
       {seat.myOrders.length > 0 && (
@@ -388,7 +388,7 @@ function Reveal({ g }: { g: ThrowPlayerView }) {
             {o && <div className={cx('small', (r.ownerPos[i] ?? 0) < 0 && 'neg')}>owner: {ownText(r.ownerPos[i])}</div>}
             {r.suspectedThrow[i] && (
               <div className="small neg">
-                <span className="throw-badge">THROWN?</span> hit while short, then busted
+                <span className="throw-badge">THROWN?</span> owner was short and sank it ({r.busted[i] ? 'rolled into a bust' : `stopped at ${r.totals[i]}`})
               </div>
             )}
           </div>

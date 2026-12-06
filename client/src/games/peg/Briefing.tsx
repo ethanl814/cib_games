@@ -15,7 +15,8 @@ export const pegBriefing: BriefingFn = (g, ctx) => {
     `Each round: the committee sets its policy, then speculators choose their attack, then the result is shown. If the peg breaks, the episode ends.`,
     `The committee's tools: an interest rate from ${r.baseRate}% to ${r.maxRate}% (what attacking costs), reserves (${r.reserves} of extra strength per episode, ${r.reservesPublic ? 'announced when used' : 'kept secret until the end'})${
       r.statementAllowed ? ', one public statement giving a true range for the strength' : ''
-    }, and devaluing early to cut its losses.`,
+    }, and devaluing early to cut its losses. If the committee devalues, the episode ends and attackers get nothing (no gain, no interest).`,
+    `The committee scores for keeping the peg (more for a weak one), loses for a break (more for a strong one), and pays for high rates and reserves. Committees are ranked against each other.`,
     `About ${pct(r.sharpShare)} of speculators get a sharp signal (±${r.sharpNoise}); the rest get a rough one (±${r.noisyNoise}). You see which kind you have.`,
   ];
   if (committees.length) {

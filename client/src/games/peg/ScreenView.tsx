@@ -59,7 +59,7 @@ function Live({ g }: { g: PegScreenView }) {
       <div className="stack">
         <div className="row" style={{ alignItems: 'stretch', gap: 16 }}>
           <div style={{ flex: 1 }}>
-            <OutcomeBanner outcome={ep.outcome} round={ep.outcomeRound} devaluedBy={ep.devaluedBy} big />
+            <OutcomeBanner outcome={ep.outcome ?? (ep.rounds.some((x) => x.broke) ? 'broken' : null)} round={ep.outcomeRound ?? ep.rounds.find((x) => x.broke)?.round} devaluedBy={ep.devaluedBy} big />
           </div>
           <div className={cx('peg-phase-big', `peg-phase-${g.phase}`)}>{phaseLabel(g.phase, 'screen')}</div>
         </div>
@@ -176,9 +176,9 @@ function Final({ g }: { g: PegScreenView }) {
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, 16).map((r, i) => (
+            {rows.slice(0, 16).map((r) => (
               <tr key={r.id}>
-                <td className="num muted">{i + 1}</td>
+                <td className="num muted">{1 + rows.filter((x) => x.points > r.points + 1e-9).length}</td>
                 <td>{r.name}</td>
                 <td className="r num">
                   <b>{pts(r.points)}</b>

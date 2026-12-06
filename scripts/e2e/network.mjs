@@ -60,7 +60,11 @@ async function makeLink(targetPort, delay, jitter) {
       await new Promise((r) => setTimeout(r, ms));
       down = false;
     },
-    close: () => new Promise((r) => server.close(r)),
+    close: () =>
+      new Promise((r) => {
+        for (const c of conns) c.destroy();
+        server.close(r);
+      }),
   };
 }
 

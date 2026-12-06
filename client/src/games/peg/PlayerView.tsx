@@ -91,7 +91,7 @@ function PublicBoard({ g }: { g: PegPlayerView }) {
   return (
     <div className="panel stack">
       <h3>Public board</h3>
-      <OutcomeBanner outcome={ep.outcome} round={ep.outcomeRound} devaluedBy={ep.devaluedBy} />
+      <OutcomeBanner outcome={ep.outcome ?? (ep.rounds.some((x) => x.broke) ? 'broken' : null)} round={ep.outcomeRound ?? ep.rounds.find((x) => x.broke)?.round} devaluedBy={ep.devaluedBy} />
       <div className="peg-tiles">
         <div className="stat">
           <div className="label">Rate {rate.locked ? 'this round' : '(last round)'}</div>
@@ -188,7 +188,8 @@ function CommitteeConsole({ g, act }: { g: PegPlayerView; act: (a: unknown) => P
   const r = g.rules;
   const policy = g.phase === 'policy';
   const draft = c.draft;
-  const thetaEff = c.theta + draft.reserves;
+  const reservesNow = c.lockedPolicy ? c.lockedPolicy.reservesUsed : draft.reserves;
+  const thetaEff = c.theta + reservesNow;
   const reserveSteps = Array.from({ length: Math.floor(c.reservesLeft / 0.05 + 1e-9) + 1 }, (_, i) => Math.round(i * 5) / 100);
   const rateQuick = [r.baseRate, ...[5, 8, 11, 14, 17].filter((x) => x > r.baseRate && x < r.maxRate), r.maxRate];
   const setRate = (rate: number) => void act({ type: 'draft', rate: Math.min(r.maxRate, Math.max(r.baseRate, rate)) });
@@ -199,7 +200,7 @@ function CommitteeConsole({ g, act }: { g: PegPlayerView; act: (a: unknown) => P
           <div className="muted small">Committee {ep.label} only · the true strength of the peg</div>
           <div className="peg-signal-value num">θ = {c.theta.toFixed(2)}</div>
           <div className="small">
-            Reserves left <b className="num">{c.reservesLeft.toFixed(2)}</b> · with the reserves in your draft, the peg breaks this round if more than <b>{pctText(thetaEff)}</b> of speculator capacity attacks.
+            Reserves left <b className="num">{c.reservesLeft.toFixed(2)}</b> · with the reserves {c.lockedPolicy ? 'deployed' : 'in your draft'}, the peg breaks this round if more than <b>{pctText(thetaEff)}</b> of speculator capacity attacks.
           </div>
         </div>
 
@@ -387,13 +388,14 @@ function MyEpisodes({ g }: { g: PegPlayerView }) {
 function Final({ g }: { g: PegPlayerView }) {
   const rows = g.final ?? [];
   const meIdx = rows.findIndex((r) => r.id === g.me);
+  const rankOf = (p: number) => 1 + rows.filter((x) => x.points > p + 1e-9).length;
   return (
     <div className="peg-layout">
       <div className="panel">
         <h2>Final points</h2>
         {meIdx >= 0 && (
           <p>
-            You finished <b>#{meIdx + 1}</b> of {rows.length} with <b className="num">{pts(rows[meIdx].points)}</b> points.
+            You finished <b>#{rankOf(rows[meIdx].points)}</b> of {rows.length} with <b className="num">{pts(rows[meIdx].points)}</b> points.
           </p>
         )}
         <table>
@@ -407,9 +409,9 @@ function Final({ g }: { g: PegPlayerView }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
+            {rows.map((r) => (
               <tr key={r.id} className={r.id === g.me ? 'me' : undefined}>
-                <td className="num">{i + 1}</td>
+                <td className="num">{rankOf(r.points)}</td>
                 <td>{r.name}</td>
                 <td className="r num">{pts(r.points)}</td>
                 <td className={cx('r num', pnlClass(r.spec))}>{money(r.spec)}</td>

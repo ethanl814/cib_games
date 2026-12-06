@@ -44,7 +44,7 @@ export const DEFAULT_SETTINGS: PegSettings = {
   committeeSize: 3,
   maxEpisodes: 0,
   roundsPerEpisode: 4,
-  policySeconds: 25,
+  policySeconds: 40,
   attackSeconds: 25,
   resultSeconds: 6,
   revealSeconds: 15,

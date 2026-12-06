@@ -170,9 +170,11 @@ export async function run(ctx) {
   const revealText = await revealSeat.innerText();
   const total = Number((revealText.match(/→ (\d+)/) ?? [])[1]);
   const won = (await revealSeat.getAttribute('class')).includes('winner');
-  const short = /you hold -\d/.test(ownPosText);
-  // stopped at once on its starting total: below the house line, short, and lost = a throw
-  if (short && !won && total < 14) {
+  const shortBy = Number((ownPosText.match(/you hold -(\d+)/) ?? [])[1] ?? 0);
+  const short = shortBy > 0;
+  // stopped at once on its starting total, below the house line, and lost; and short by more than
+  // bonus/100 = 3 contracts (only then does throwing pay, so only then is it flagged)
+  if (shortBy > 3 && !won && total < 14) {
     // the projector must flag it unmistakably
     await screen.locator('.throw-badge', { hasText: 'THROWN?' }).first().waitFor();
     await owner.p.locator('.throw-badge', { hasText: 'THROWN?' }).first().waitFor();
@@ -180,7 +182,8 @@ export async function run(ctx) {
     await shot(screen, 'screen-5-thrown', false);
     step('THROWN? badge shown on the projector and the player reveal');
   } else {
-    step(`no throw this time (short: ${short}, total: ${total}, won: ${won}); badge check skipped`);
+    if (short && !won && total < 14 && (await revealSeat.locator('.throw-badge').count())) throw new Error('a short too small to profit from throwing was flagged');
+    step(`no flaggable throw this time (short ${shortBy}, total ${total}, won ${won})`);
   }
   for (let k = 0; k < 30; k++) {
     if (await host.getByText('Start a round').count()) break;

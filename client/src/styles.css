@@ -1853,3 +1853,12 @@ ul.plain li + li {
 .throw-seat-sum {
   margin-top: 2px;
 }
+
+/* phones: keep the Roll/Stop bar in view while scrolling the seats */
+@media (max-width: 760px) {
+  .throw-decide {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+  }
+}

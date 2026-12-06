@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS: ThrowSettings = {
   tradeSeconds: 90,
   decideSeconds: 25,
   drawTradeSeconds: 35,
-  revealSeconds: 15,
+  revealSeconds: 20,
   maxDraws: 3,
   houseRollBelow: 14,
   maxPosition: 10,
@@ -675,7 +675,7 @@ function settleHand(state: ThrowState): void {
         (seat, i) =>
           seat.owner !== null &&
           !winners.includes(i) &&
-          seat.moves.some((m) => m.chosen && m.ownPos < 0 && ((m.choice === 'stop' && m.total < s.houseRollBelow) || (m.choice === 'roll' && busted[i]))),
+          seat.moves.some((m) => m.chosen && -m.ownPos * 100 > s.ownerBonus && ((m.choice === 'stop' && m.total < s.houseRollBelow) || (m.choice === 'roll' && busted[i]))),
       ),
       pnl,
       bonus,
@@ -1003,6 +1003,8 @@ export function playerView(state: ThrowState, pid: PlayerId) {
       total: showHidden ? seatTotal(t, i) : null,
       myDecision: mine && state.phase === 'decide' ? seat.decision : null,
       ...marketSummary(t, i),
+      takeBid: t.books[i].bids.find((o) => o.pid !== pid)?.price ?? null,
+      takeAsk: t.books[i].asks.find((o) => o.pid !== pid)?.price ?? null,
       bids: levels(t.books[i].bids, pid, 3),
       asks: levels(t.books[i].asks, pid, 3),
       myPos: t.pos[pid][i],

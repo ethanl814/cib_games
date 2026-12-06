@@ -22,7 +22,7 @@ export const throwModule: GameModule<ThrowState, ThrowSettings> = {
     available: true,
     lineupLabel: 'Table',
     presets: [
-      { id: 'tutorial', name: 'Tutorial (practice)', description: '2 hands, long trading windows, no shorting your own seat, no owner bonus, house market maker on.', practice: true, settings: { ...D, ...tutorial } },
+      { id: 'tutorial', name: 'Tutorial (practice)', description: '2 hands, no shorting your own seat, no owner bonus, house market maker on.', practice: true, settings: { ...D, ...tutorial } },
       { id: 'block1', name: 'Block 1: Honest seats', description: '2 hands. You cannot be short your own seat, so nobody can profit from throwing. Learn to price and to read the order flow.', practice: false, settings: { ...D, ...block1 } },
       { id: 'block2', name: 'Block 2: Throwing allowed', description: '2 hands. You may short your own seat (up to 10). The winning seat’s owner gets a $300 bonus, so throwing pays only from a short of 4+.', practice: false, settings: { ...D, ...block2 } },
       { id: 'block3', name: 'Block 3: Form 4', description: 'Block 2, plus every owner’s position in their own seat is published after each trading window. Bonus $200.', practice: false, settings: { ...D, ...block3 } },
