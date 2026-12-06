@@ -115,6 +115,9 @@ export function RulesText({ rules, totalPeriods }: { rules: CartelRules; totalPe
   return (
     <ul className="small" style={{ paddingLeft: 18, margin: 0 }}>
       <li>
+        You make a market in one stock whose fair value is <b>$100.00</b> and never moves. A width of 4 means you buy at $99.60 and sell at $100.40 (1 tick = 10¢).
+      </li>
+      <li>
         Each period, set how wide you quote: <b>1–{rules.maxWidth} ticks</b> from fair value. Your quote stays until you change it.
       </li>
       <li>

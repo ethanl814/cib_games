@@ -49,6 +49,22 @@ export function CartelPlayer({ g, emit, roundId, label, practice }: { g: CartelP
   }
 
   const last = g.history.at(-1);
+  const shares = Math.round(g.rules.tickValue * 10); // $ per tick per fill / $0.10 per tick
+  const price = (ticks: number) => `$${(100 + ticks * 0.1).toFixed(2)}`;
+  const nameOf = (id: string) => g.group.members.find((m) => m.id === id)?.name ?? 'someone';
+  const lastStory = (() => {
+    if (!last) return null;
+    if (last.fills > 0) {
+      const adverse = last.adverseFills ? ` ${last.adverseFills} of them were informed traders, who cost you money.` : '';
+      return `Period ${last.period}: you had the best price and traded with ${last.fills} customer${last.fills === 1 ? '' : 's'} (${money(last.pnl, true)}).${adverse}`;
+    }
+    if (last.rivals) {
+      const tight = last.rivals.filter((r) => r.width < last.width).sort((a, b) => a.width - b.width);
+      if (tight.length) return `Period ${last.period}: ${nameOf(tight[0].id)} quoted ${tight[0].width} (tighter than your ${last.width}) and took every customer.`;
+      return `Period ${last.period}: no customers came to your price this time.`;
+    }
+    return `Period ${last.period}: no customers traded with you. Either someone quoted tighter, or the market was slow.`;
+  })();
 
   return (
     <div className="stack">
@@ -126,6 +142,9 @@ export function CartelPlayer({ g, emit, roundId, label, practice }: { g: CartelP
                 <h2 style={{ margin: 0 }}>Your quote</h2>
                 <span className="muted small">keys 1–{Math.min(9, g.rules.maxWidth)} work too</span>
               </div>
+              <p className="cartel-frame">
+                You make a market in one stock. Fair value is <b>$100.00</b> and never moves. Your width is how far from it you quote, in 10¢ ticks. Customers trade {shares} shares with whoever in your group quotes <b>tightest</b>.
+              </p>
               <div className="width-buttons" style={{ marginTop: 10 }}>
                 {Array.from({ length: g.rules.maxWidth }, (_, i) => i + 1).map((w) => (
                   <button
@@ -138,17 +157,38 @@ export function CartelPlayer({ g, emit, roundId, label, practice }: { g: CartelP
                   </button>
                 ))}
               </div>
-              <p style={{ marginBottom: 0 }}>
-                Quoting <b className="num">{shown}</b> tick{shown === 1 ? '' : 's'} wide: <b>{money(shown * g.rules.tickValue)}</b> per fill.
-                {g.rivalQuotes && (
-                  <span className="muted">
-                    {' '}
-                    Rivals now: {g.rivalQuotes.map((r) => `${r.name} ${r.width}`).join(', ')}
-                  </span>
-                )}
+              <p className="cartel-myquote">
+                You buy at <b className="num">{price(-shown)}</b> and sell at <b className="num">{price(shown)}</b>: <b>{money(shown * g.rules.tickValue)}</b> per customer you trade with.
               </p>
+              {g.rivalQuotes && (
+                <div className="cartel-book">
+                  <div className="muted small">Practice only: everyone’s quote right now (the tightest gets every customer)</div>
+                  <table>
+                    <tbody>
+                      {[{ id: g.me, name: 'You', width: shown }, ...g.rivalQuotes]
+                        .slice()
+                        .sort((a, b) => a.width - b.width)
+                        .map((r) => {
+                          const best = r.width === Math.min(shown, ...g.rivalQuotes!.map((x) => x.width));
+                          return (
+                            <tr key={r.id} className={cx(r.id === g.me && 'me', best && 'best')}>
+                              <td>{r.name}</td>
+                              <td className="r num">{r.width} ticks</td>
+                              <td className="r num">
+                                {price(-r.width)} / {price(r.width)}
+                              </td>
+                              <td className="small">{best ? 'best price' : ''}</td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
+
+          {lastStory && !finished && <div className="cartel-story">{lastStory}</div>}
 
           <div className="stat-grid">
             <div className="stat">

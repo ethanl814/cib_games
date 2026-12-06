@@ -55,7 +55,7 @@ export function CartelScreen({ g, label, practice }: { g: CartelScreenView; labe
               <h3>How it works</h3>
               <ul style={{ margin: 0, paddingLeft: 26 }}>
                 <li>
-                  Each period, pick how wide to quote: <b>1–{g.rules.maxWidth} ticks</b>. You earn your width × ${g.rules.tickValue} per fill.
+                  You make a market in one stock, fair value <b>$100.00</b>. Each period, pick how far from it to quote: <b>1–{g.rules.maxWidth} ticks</b> of 10¢. You earn your width × ${g.rules.tickValue} per customer.
                 </li>
                 <li>
                   Every customer order goes to the <b>tightest</b> quote in your group. Wider quotes also mean fewer customers.
