@@ -36,6 +36,7 @@ export async function run(ctx) {
 
     await row.getByRole('button', { name: 'Set up' }).click();
     await host.getByRole('button', { name: /Start round/ }).click();
+    await ctx.begin(host);
     await host.getByRole('button', { name: /Pause/ }).waitFor();
 
     // the projector switched back to the game by itself

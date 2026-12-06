@@ -25,6 +25,21 @@ export async function run(ctx) {
   await shot(host, 'host-1-draft');
   await host.getByRole('button', { name: /Start round/ }).click();
 
+  step('the round opens on its rules: players read, press ready, the host begins');
+  await players[0].getByRole('button', { name: "I've read it" }).waitFor();
+  await players[0].getByText('You make a market').or(players[0].getByText('dealers in one stock')).first().waitFor();
+  await players[0].getByText(/You're in .*Group|You’re in .*Group/).or(players[0].locator('.briefing-you')).first().waitFor();
+  await screen.locator('.screen-briefing').waitFor();
+  await shot(players[0], 'player-1b-briefing');
+  await shot(screen, 'screen-1b-briefing', false);
+  // a move before the start is impossible: the quote buttons aren't even there yet
+  if (await players[0].locator('.width-buttons button').count()) throw new Error('quote buttons visible during the briefing');
+  for (const p of players.slice(0, Math.ceil(N / 2))) await p.getByRole('button', { name: "I've read it" }).click();
+  await players[0].getByText("You're ready").waitFor();
+  await host.getByText(`${Math.ceil(N / 2)} of ${N} players ready`).waitFor();
+  await shot(host, 'host-1b-briefing');
+  await ctx.begin(host);
+
   step('players quote, chat, and see results');
   const quoteHeading = (p) => p.getByRole('heading', { name: 'Your quote' });
   await Promise.all(players.map((p) => quoteHeading(p).waitFor()));
@@ -58,6 +73,7 @@ export async function run(ctx) {
   step('a scored Standard round; standings stay private to the host');
   await cartelCard.getByRole('button', { name: 'Round 1: Standard' }).click();
   await host.getByRole('button', { name: /Start round/ }).click();
+  await ctx.begin(host);
   await Promise.all(players.map((p) => quoteHeading(p).waitFor()));
   await Promise.all(players.map((p, i) => p.locator('.width-buttons button').nth(1 + (i % 4)).click()));
   for (let k = 0; k < 2; k++) {

@@ -51,7 +51,11 @@ describe('a full night: every run-of-show step, all three games, 15 players', ()
       expect((await host.cmd('draft.new', { gameId: step.gameId, presetId: step.presetId })).ok, key).toBe(true);
       await host.cmd('draft.update', { settings: FAST[step.gameId] ?? {} });
       expect(host.view.draft.lineup.groups.flat(), `${key} lineup`).toHaveLength(15);
+      // the real flow: the round opens on its rules, every bot says it has read them, then the host begins
       expect((await host.cmd('round.start')).ok, `${key} start`).toBe(true);
+      expect(host.view.current.status, `${key} briefing`).toBe('briefing');
+      await waitFor(() => env.host.view.current.ready.length === 15, 10000, `${key}: everyone ready`);
+      expect((await env.host.cmd('round.begin')).ok, `${key} begin`).toBe(true);
       const practice = host.view.current.practice;
       if (!practice) expectedScored[step.gameId] = (expectedScored[step.gameId] ?? 0) + 1;
 

@@ -77,7 +77,7 @@ describe('timing', () => {
   it('counts an action that arrives just after the visible deadline (latency grace)', async () => {
     await env.host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
     await env.host.cmd('draft.update', { settings: { periodSeconds: 3, minPeriods: 3, maxPeriods: 3 } });
-    await env.host.cmd('round.start');
+    await env.host.cmd('round.start', { begin: true });
     // first period runs 3 s + 5 s bonus; aim for ~120 ms after the deadline players see
     const deadline = (env.host.view.game as any).periodEndsAt as number;
     const target = bots[0];
@@ -101,7 +101,7 @@ describe('practice bots from the host page', () => {
     // bots play a quick Throw round alongside the test players
     await env.host.cmd('draft.new', { gameId: 'throw', presetId: 'tutorial' });
     await env.host.cmd('draft.update', { settings: { hands: 1 } });
-    expect((await env.host.cmd('round.start')).ok).toBe(true);
+    expect((await env.host.cmd('round.start', { begin: true })).ok).toBe(true);
     for (let i = 0; i < 40 && env.host.view.current.status !== 'finished'; i++) {
       await sleep(120);
       await env.host.cmd('round.game', { cmd: 'advance' });
@@ -122,5 +122,47 @@ describe('practice bots from the host page', () => {
     expect((await env.host.cmd('event.reset', { confirm: 'RESET' })).ok).toBe(true);
     expect(env.host.view.isEmpty).toBe(true);
     expect(env.host.view.emptyReason).toBe('reset');
+  });
+});
+
+describe('briefing before a round', () => {
+  it('holds the clock, refuses moves, tracks who has read the rules, and starts on Begin play', async () => {
+    const host = env.host;
+    await host.cmd('event.reset', { confirm: 'RESET' });
+    const fresh = await joinBots(env.server.url, 4, { prefix: 'Reader', strategy: 'idle' });
+    expect((await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' })).ok).toBe(true);
+    expect((await host.cmd('round.start')).ok).toBe(true);
+    expect(host.view.current.status).toBe('briefing');
+    // the game exists (players get their group for the briefing) but its clock is held
+    await waitFor(() => fresh.every((b) => b.view?.round?.status === 'briefing' && (b.view?.game as any)?.group), 5000, 'briefing reaches players');
+    expect((host.view.game as any).periodEndsAt).toBeNull();
+    // moves are refused until the host begins; skipping ahead is refused too
+    const refused = await fresh[0].emit('action', { roundId: host.view.current.id, action: { type: 'quote', width: 3 } });
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toMatch(/host says go/i);
+    expect((await host.cmd('round.game', { cmd: 'advance' })).ok).toBe(false);
+    // bots press "I've read it"
+    await waitFor(() => host.view.current.ready.length === 4, 5000, 'all ready');
+    expect(fresh.every((b) => b.view!.ready)).toBe(true);
+    await sleep(2000); // reading time must not eat into the round
+    const before = Date.now();
+    expect((await host.cmd('round.begin')).ok).toBe(true);
+    expect(host.view.current.status).toBe('running');
+    const endsAt = (host.view.game as any).periodEndsAt as number;
+    // the first period gets its full length from Begin (15 s + 5 s first-period bonus)
+    expect(endsAt - before).toBeGreaterThan(19_000);
+    expect((await fresh[0].action({ type: 'quote', width: 3 })).ok).toBe(true);
+    await host.cmd('round.abort');
+    for (const b of fresh) b.disconnect();
+  });
+
+  it('cancels instead of scoring when a round is ended during its briefing', async () => {
+    const host = env.host;
+    await host.cmd('draft.new', { gameId: 'peg', presetId: 'tutorial' });
+    await host.cmd('round.start');
+    expect(host.view.current.status).toBe('briefing');
+    expect((await host.cmd('round.finish')).ok).toBe(true);
+    expect(host.view.current.status).toBe('aborted');
+    expect(host.view.current.results).toBeNull();
   });
 });

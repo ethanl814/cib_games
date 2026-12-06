@@ -52,7 +52,7 @@ describe('chaos: drops, reconnects and a restart while 15 players play', () => {
     expect((await host().cmd('draft.new', { gameId: 'cartel', presetId: 'leniency' })).ok).toBe(true);
     await host().cmd('draft.update', { settings: { minPeriods: 14, maxPeriods: 14, periodSeconds: 60, auditProb: 0.3 } });
     expect(host().view.draft.lineup.groups.flat()).toHaveLength(15);
-    expect((await host().cmd('round.start')).ok).toBe(true);
+    expect((await host().cmd('round.start', { begin: true })).ok).toBe(true);
 
     let stop = startChaos();
     for (let i = 0; i < 6; i++) {
@@ -106,7 +106,7 @@ describe('chaos: drops, reconnects and a restart while 15 players play', () => {
       await reconnectAll();
       expect((await host().cmd('draft.new', { gameId, presetId })).ok).toBe(true);
       await host().cmd('draft.update', { settings: fast });
-      expect((await host().cmd('round.start')).ok).toBe(true);
+      expect((await host().cmd('round.start', { begin: true })).ok).toBe(true);
 
       let stop = startChaos();
       for (let i = 0; i < 5; i++) {

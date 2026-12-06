@@ -1,4 +1,5 @@
 import type { ScreenPayload } from '../../../shared/types';
+import { BriefingBody, BriefingHeader } from '../components/Briefing';
 import { ConnectionBanner } from '../components/common';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
@@ -16,7 +17,13 @@ export function ScreenApp() {
   return (
     <div className="screen">
       <ConnectionBanner status={conn.status} />
-      {showRound ? (
+      {showRound && v.round!.status === 'briefing' ? (
+        <div className="screen-briefing">
+          <BriefingHeader gameName={v.round!.gameName} label={v.round!.label} practice={v.round!.practice} lede={ui.briefing(v.game, { mode: 'screen' }).lede} big />
+          <BriefingBody doc={ui.briefing(v.game, { mode: 'screen' })} mode="screen" />
+          <div className="muted">Read the rules on your screen, then press “I’ve read it”. The host starts the round when everyone’s ready.</div>
+        </div>
+      ) : showRound ? (
         <ui.Screen g={v.game} label={v.round!.label} practice={v.round!.practice} />
       ) : (
         <Lobby v={v} />

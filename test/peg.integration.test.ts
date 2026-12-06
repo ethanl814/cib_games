@@ -56,7 +56,7 @@ describe('The Peg over sockets with 15 players', () => {
     const lineup = host().view.draft.lineup;
     expect(lineup.groups.map((g: string[]) => g.length)).toEqual([3, 3, 3, 3, 3]);
     expect(host().view.games.find((g: any) => g.id === 'peg').lineupLabel).toBe('Committee');
-    expect((await host().cmd('round.start')).ok).toBe(true);
+    expect((await host().cmd('round.start', { begin: true })).ok).toBe(true);
     await waitFor(() => bots.every((b) => (b.view?.game as any)?.type === 'peg'), 3000, 'all bots in the game');
     expect(game().totalEpisodes).toBe(5);
     const roles = bots.map((b) => (b.view!.game as any).role);

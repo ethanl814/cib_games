@@ -61,6 +61,8 @@ export interface RoundRec {
   seed: number;
   state: unknown;
   results: Record<PlayerId, PlayerResult> | null;
+  /** Players who said they've read the briefing. */
+  ready?: PlayerId[];
 }
 
 export interface HubSnapshot {
@@ -198,7 +200,7 @@ export class Hub {
 
   liveRound(): RoundRec | undefined {
     const r = this.currentRound();
-    return r && (r.status === 'running' || r.status === 'paused') ? r : undefined;
+    return r && (r.status === 'briefing' || r.status === 'running' || r.status === 'paused') ? r : undefined;
   }
 
   isHost(sid: string): boolean {
@@ -413,6 +415,7 @@ export class Hub {
     if (!s?.playerId) return { ok: false, error: 'Join first.' };
     const r = this.currentRound();
     if (!r || (req?.roundId && req.roundId !== r.id)) return { ok: false, error: 'That round is no longer active.' };
+    if (r.status === 'briefing') return { ok: false, error: 'The round starts when the host says go. Read the briefing first.' };
     if (r.status !== 'running' && r.status !== 'paused') return { ok: false, error: 'The round is over.' };
     if (!r.participants.includes(s.playerId)) return { ok: false, error: 'You are not in this round.' };
     const res = GAMES[r.gameId].action(r.state, s.playerId, req?.action, this.now());
@@ -421,6 +424,21 @@ export class Hub {
       this.checkFinished(r);
     }
     return res;
+  }
+
+  /** A player says they've read the briefing. */
+  ready(sid: string): Ack {
+    const s = this.sessions.get(sid);
+    if (!s?.playerId) return { ok: false, error: 'Join first.' };
+    const r = this.currentRound();
+    if (!r || r.status !== 'briefing') return { ok: false, error: 'No briefing right now.' };
+    if (!r.participants.includes(s.playerId)) return { ok: false, error: 'You are not in this round.' };
+    r.ready ??= [];
+    if (!r.ready.includes(s.playerId)) {
+      r.ready.push(s.playerId);
+      this.touch();
+    }
+    return { ok: true };
   }
 
   /** Advance the live round's clock. Returns true if something changed (a phase ended). */
@@ -594,13 +612,18 @@ export class Hub {
           settings: settings as Record<string, unknown>,
           lineup: { groups: d.lineup.groups.map((g) => g.slice()), labels: d.lineup.labels.slice() },
           participants,
-          status: 'running',
+          status: 'briefing',
           startedAt: now,
           endedAt: null,
           seed,
           state: mod.create({ settings, lineup: d.lineup, names, seed, now }),
           results: null,
+          ready: [],
         };
+        // hold the game's clock until the host begins play (players read the rules first);
+        // { begin: true } skips the briefing (used by tests and quick reruns)
+        if (a.begin === true) round.status = 'running';
+        else mod.pause(round.state, now);
         this.data.rounds.push(round);
         this.data.currentRoundId = round.id;
         this.data.draft = null;
@@ -608,6 +631,14 @@ export class Hub {
         recordPairs(this.data.pairCounts, round.lineup.groups);
         this.notice = null;
         return { ok: true, data: { roundId: round.id } };
+      }
+      case 'round.begin': {
+        const r = this.liveRound();
+        if (!r || r.status !== 'briefing') return { ok: false, error: 'No round waiting to begin.' };
+        GAMES[r.gameId].resume(r.state, now);
+        r.status = 'running';
+        r.startedAt = now;
+        return { ok: true };
       }
       case 'round.pause': {
         const r = this.liveRound();
@@ -627,6 +658,14 @@ export class Hub {
       case 'round.finish': {
         const r = this.liveRound();
         if (!r) return { ok: false, error: 'No live round.' };
+        if (r.status === 'briefing') {
+          // nothing was played: cancel rather than record a round of zeros
+          GAMES[r.gameId].finishNow(r.state, now);
+          r.status = 'aborted';
+          r.endedAt = now;
+          r.results = null;
+          return { ok: true };
+        }
         GAMES[r.gameId].finishNow(r.state, now);
         this.checkFinished(r);
         return { ok: true };
@@ -643,6 +682,7 @@ export class Hub {
       case 'round.game': {
         const r = this.liveRound();
         if (!r) return { ok: false, error: 'No live round.' };
+        if (r.status === 'briefing') return { ok: false, error: 'Press Begin play first.' };
         const res = GAMES[r.gameId].hostCommand(r.state, String(a.cmd), a.args, now);
         if (res.ok) this.checkFinished(r);
         return res;
@@ -656,7 +696,7 @@ export class Hub {
       case 'round.delete': {
         const r = this.data.rounds.find((x) => x.id === a.roundId);
         if (!r) return { ok: false, error: 'No such round.' };
-        if (r.status === 'running' || r.status === 'paused') return { ok: false, error: 'Abort the round first.' };
+        if (r.status === 'briefing' || r.status === 'running' || r.status === 'paused') return { ok: false, error: 'Abort the round first.' };
         this.data.rounds = this.data.rounds.filter((x) => x.id !== r.id);
         if (this.data.currentRoundId === r.id) this.data.currentRoundId = null;
         return { ok: true };
@@ -750,7 +790,7 @@ export class Hub {
   }
 
   private hostRound(r: RoundRec): HostRoundInfo {
-    return { ...this.summary(r), presetId: r.presetId, results: r.results, lineup: r.lineup };
+    return { ...this.summary(r), presetId: r.presetId, ready: r.ready ?? [], results: r.results, lineup: r.lineup };
   }
 
   /** This player's own result in each finished round they played: rank within the round, never overall. */
@@ -791,6 +831,7 @@ export class Hub {
         round: r ? this.summary(r) : null,
         inRound,
         game: inRound && r && mod && r.status !== 'aborted' ? mod.playerView(r.state, p!.id, now) : null,
+        ready: !!(p && r && r.status === 'briefing' && (r.ready ?? []).includes(p.id)),
         myRounds: p ? this.myRounds(p.id) : [],
         chat: p ? this.playerChat(p.id) : null,
       };

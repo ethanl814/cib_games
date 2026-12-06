@@ -29,10 +29,11 @@ Follow **Tonight's plan** at the top of the host page. It lists the nine rounds 
 
 1. **Set up** on the highlighted step.
 2. Look at the groups / tables / committees. Late arrivals: *+ Add N new players*. Someone leaving: `out` next to their name before you start.
-3. **Start round.** The projector switches to the game by itself.
-4. During the round you can pause, skip ahead (the game's *Next … now* button), change the timer, end early (what's done counts) or abort (nothing counts).
-5. When it ends, the projector shows the reveal: this is the moment to debrief.
-6. Between games: projector → *Join screen* (or leave the last reveal up).
+3. **Start round.** Nothing is timed yet: every laptop and the projector show a one-page **briefing**: what's going on (the story), what you do, how you make money with a worked example, what makes it tricky, this round's settings, and the player's own seat / group / committee. Players press *I've read it*; your page counts them (*9 of 12 players ready · waiting for …*) and shows the same briefing. Walk the room through it on the projector the first time each game comes up.
+4. **Begin play** when people are ready (you don't have to wait for everyone). The clock starts now, so reading time never eats into the round. *Cancel* backs out without scoring anything.
+5. During the round you can pause, skip ahead (the game's *Next … now* button), change the timer, end early (what's done counts) or abort (nothing counts).
+6. When it ends, the projector shows the reveal: this is the moment to debrief.
+7. Between games: projector → *Join screen* (or leave the last reveal up).
 
 **The overall standings are private.** They're only on your host page; players and the projector never receive them. Players see only their own rank and P&L for each round. Don't put the host page on the projector.
 
@@ -48,7 +49,7 @@ Follow **Tonight's plan** at the top of the host page. It lists the nine rounds 
 | 9 | The Peg · Main game (everyone sits on a committee once) | 25 | ✓ |
 | – | final reveal: read the top places from your host page | 5 | |
 
-About two hours with debriefs. Short on time? Use the *Next … now* button, drop Throw Block 3, or end The Peg early (completed episodes count, but players whose committee hasn't served yet miss their committee points). Rules, numbers and debrief notes per game are in `docs/games/`.
+About two hours with debriefs and briefings (give the first briefing of each game 2–3 minutes; repeat rounds of the same game need only a few seconds). Short on time? Use the *Next … now* button, drop Throw Block 3, or end The Peg early (completed episodes count, but players whose committee hasn't served yet miss their committee points). Rules, numbers and debrief notes per game are in `docs/games/`.
 
 ## When something goes wrong
 

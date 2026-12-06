@@ -27,6 +27,9 @@ export async function run(ctx) {
   });
   await shot(host, 'host-1-draft');
   await host.getByRole('button', { name: /Start round/ }).click();
+  await players[0].getByRole('button', { name: "I've read it" }).waitFor();
+  await ctx.shot(players[0], 'player-0-briefing');
+  await ctx.begin(host);
 
   step('everyone lands at a table');
   await Promise.all(players.map((p) => p.locator('.throw-seat.mine').waitFor()));
@@ -144,6 +147,7 @@ export async function run(ctx) {
   step('Block 2: an owner shorts their own seat through the UI');
   await host.locator('.panel .panel').filter({ hasText: 'The card game' }).getByRole('button', { name: 'Block 2: Throwing allowed' }).click();
   await host.getByRole('button', { name: /Start round/ }).click();
+  await ctx.begin(host);
   await Promise.all(players.map((p) => p.getByText(/Hand 1\/3/).first().waitFor()));
   const owner = info[0];
   const ownCol = owner.p.locator('.throw-seat.mine');

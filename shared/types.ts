@@ -47,7 +47,8 @@ export interface Lineup {
   labels: string[];
 }
 
-export type RoundStatus = 'running' | 'paused' | 'finished' | 'aborted';
+/** 'briefing': the round exists and players read its rules; the clock starts when the host begins it. */
+export type RoundStatus = 'briefing' | 'running' | 'paused' | 'finished' | 'aborted';
 
 export interface RoundSummary {
   id: string;
@@ -112,6 +113,8 @@ export interface PlayerPayload {
   round: RoundSummary | null;
   inRound: boolean;
   game: unknown;
+  /** During a briefing: has this player said they've read the rules? */
+  ready: boolean;
   myRounds: MyRoundResult[];
   chat: PlayerChatView | null;
 }
@@ -168,6 +171,8 @@ export interface DraftRound {
 
 export interface HostRoundInfo extends RoundSummary {
   presetId: string;
+  /** Players who pressed "I've read it" during the briefing. */
+  ready: PlayerId[];
   results: Record<PlayerId, PlayerResult> | null;
   lineup: Lineup;
 }

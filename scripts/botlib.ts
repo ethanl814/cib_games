@@ -110,6 +110,14 @@ export class Bot {
       this.memoryRound = v.round.id;
       this.memory = {};
     }
+    if (v.round.status === 'briefing') {
+      // read the rules, then say so (once); nothing to play yet
+      if (!v.ready && !this.memory.readySent) {
+        this.memory.readySent = true;
+        this.later(() => void this.emit('ready'));
+      }
+      return;
+    }
     const handler = GAME_BOTS[g.type];
     if (!handler) return;
     try {

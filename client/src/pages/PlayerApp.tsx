@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerPayload } from '../../../shared/types';
 import { ConnDot, ConnectionBanner } from '../components/common';
+import { BriefingBody, BriefingHeader } from '../components/Briefing';
 import { Sidebar, useSidebar } from '../components/Sidebar';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
@@ -35,6 +36,7 @@ export function PlayerApp() {
   const ui = v?.round ? GAME_UI[v.round.gameId] : undefined;
   const side = useSidebar(v);
   const live = !!(v?.round && (v.round.status === 'running' || v.round.status === 'paused'));
+  const briefing = v?.round?.status === 'briefing';
   const practiceLive = !!(v?.inRound && v.round?.practice && live);
 
   // the host's latest announcement, shown once at the top until dismissed (or 2 minutes old)
@@ -80,7 +82,7 @@ export function PlayerApp() {
             </button>
           </div>
         )}
-        {practiceLive && <div className="practice-strip">Practice round: play it for real, nothing counts.</div>}
+        {practiceLive && !briefing && <div className="practice-strip">Practice round: play it for real, nothing counts.</div>}
         {!v ? (
           <p className="muted">Connecting…</p>
         ) : !v.me ? (
@@ -96,6 +98,8 @@ export function PlayerApp() {
               return res.ok ? null : res.error ?? 'Could not join.';
             }}
           />
+        ) : v.inRound && v.game && ui && v.round && v.round.status === 'briefing' ? (
+          <PlayerBriefing v={v} onReady={() => conn.emit('ready')} />
         ) : v.inRound && v.game && ui && v.round ? (
           <>
             <ui.Player g={v.game} emit={conn.emit} roundId={v.round.id} label={v.round.label} practice={v.round.practice} />
@@ -150,7 +154,7 @@ function JoinForm({ onJoin, notice }: { onJoin: (name: string, pin: string) => P
 }
 
 function Lobby({ v }: { v: PlayerPayload }) {
-  const live = v.round && (v.round.status === 'running' || v.round.status === 'paused');
+  const live = v.round && (v.round.status === 'briefing' || v.round.status === 'running' || v.round.status === 'paused');
   return (
     <div className="stack" style={{ maxWidth: 900, margin: '0 auto' }}>
       <div className="panel">
@@ -206,6 +210,30 @@ function MyRounds({ v }: { v: PlayerPayload }) {
       <p className="muted small" style={{ marginBottom: 0 }}>
         The overall ranking stays secret until the host reveals it at the end of the night.
       </p>
+    </div>
+  );
+}
+
+/** The round's rules, before its clock starts. */
+function PlayerBriefing({ v, onReady }: { v: PlayerPayload; onReady: () => void }) {
+  const ui = GAME_UI[v.round!.gameId];
+  const doc = ui.briefing(v.game, { mode: 'player', meName: v.me?.name });
+  return (
+    <div className="briefing">
+      <BriefingHeader gameName={v.round!.gameName} label={v.round!.label} practice={v.round!.practice} lede={doc.lede} />
+      <BriefingBody doc={doc} mode="player" />
+      <div className="briefing-actions">
+        {v.ready ? (
+          <p className="ready-note">You&apos;re ready. The host starts the round for everyone; this page switches by itself.</p>
+        ) : (
+          <>
+            <button className="primary big-btn" onClick={onReady}>
+              I&apos;ve read it
+            </button>
+            <span className="muted small">The round starts when the host says go. You can reopen these rules any time with Rules at the top.</span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

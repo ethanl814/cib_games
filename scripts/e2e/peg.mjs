@@ -36,6 +36,9 @@ export async function run(ctx) {
   await host.getByText('Committee A · 3').or(host.getByText('Committee A · 4')).first().waitFor();
   await shot(host, 'host-1-draft');
   await host.getByRole('button', { name: /Start round/ }).click();
+  await players[0].getByRole('button', { name: "I've read it" }).waitFor();
+  await ctx.shot(players[0], 'player-0-briefing');
+  await ctx.begin(host);
 
   step('everyone lands in the right console');
   const committeeConsole = (p) => p.locator('.peg-committee');

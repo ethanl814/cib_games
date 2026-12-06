@@ -100,6 +100,14 @@ export async function run(ctx) {
   await expectPlayers(host, 6, 'six players');
   await host.locator('.ros-step').first().getByRole('button', { name: 'Set up' }).click();
   await host.getByRole('button', { name: /Start round/ }).click();
+  // the briefing must read well on a phone too
+  await iphone.getByRole('button', { name: "I've read it" }).waitFor();
+  await shot(iphone, 'login-3b-iphone-briefing');
+  const wideBrief = await ctx.overflow(iphone);
+  if (wideBrief.length) throw new Error('iPhone briefing scrolls sideways because of:\n  ' + wideBrief.join('\n  '));
+  await iphone.getByRole('button', { name: "I've read it" }).tap();
+  await iphone.getByText("You're ready").waitFor();
+  await ctx.begin(host);
   await iphone.getByRole('heading', { name: 'Your quote' }).waitFor();
   await iphone.locator('.width-buttons button').nth(3).tap();
   await iphone.waitForTimeout(300);
@@ -118,6 +126,7 @@ export async function run(ctx) {
   await host.locator('.ros-step').nth(1).getByRole('button', { name: 'Set up' }).click();
   await host.getByText('7 players in').waitFor();
   await host.getByRole('button', { name: /Start round/ }).click();
+  await ctx.begin(host);
   await pixel.getByRole('heading', { name: 'Your quote' }).waitFor();
   await shot(pixel, 'login-5-android-in-round');
 
@@ -154,6 +163,13 @@ export async function run(ctx) {
   ]) {
     await host.locator('.ros-step').nth(idx).getByRole('button', { name: /Set up|Again/ }).click();
     await host.getByRole('button', { name: /Start round/ }).click();
+    for (const [label, ph] of [['iphone', iphone], ['android', pixel]]) {
+      await ph.getByRole('button', { name: "I've read it" }).waitFor({ timeout: 10_000 });
+      await shot(ph, `login-9-${label}-${name}-briefing`);
+      const wide = await ctx.overflow(ph);
+      if (wide.length) throw new Error(`${label} briefing scrolls sideways in ${name}:\n  ` + wide.join('\n  '));
+    }
+    await ctx.begin(host);
     for (const [label, ph] of [['iphone', iphone], ['android', pixel]]) {
       await ready(ph).waitFor({ timeout: 10_000 });
       await ph.waitForTimeout(400);

@@ -68,7 +68,7 @@ describe('platform + Spread Cartel over sockets', () => {
     const lineup = host.view.draft.lineup;
     expect(lineup.groups.map((g: string[]) => g.length).sort()).toEqual([3, 4, 4, 4]);
 
-    r = await host.cmd('round.start');
+    r = await host.cmd('round.start', { begin: true });
     expect(r.ok).toBe(true);
     await waitFor(() => bots.every((b) => (b.view?.game as any)?.status === 'running'), 10000, 'all bots see the round');
 
@@ -148,7 +148,7 @@ describe('platform + Spread Cartel over sockets', () => {
     await host.cmd('draft.new', { gameId: 'cartel', presetId: 'tutorial' });
     expect(host.view.draft.presetId).toBe('tutorial');
     expect(host.view.draft.practice).toBe(true);
-    await host.cmd('round.start');
+    await host.cmd('round.start', { begin: true });
     await host.cmd('round.finish');
     await waitFor(() => host.view.current.practice === true && host.view.current.status === 'finished', 10000, 'practice finished');
     expect(JSON.stringify(host.view.standings.rows.map((r: any) => [r.playerId, r.total]))).toBe(before);
@@ -175,7 +175,7 @@ describe('platform + Spread Cartel over sockets', () => {
 
   it('pauses a live round across a restart instead of losing it', async () => {
     await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
-    await host.cmd('round.start');
+    await host.cmd('round.start', { begin: true });
     await waitFor(() => host.view.current?.status === 'running', 10000, 'running');
     host.disconnect();
     await server.close();
@@ -201,7 +201,7 @@ describe('platform + Spread Cartel over sockets', () => {
     await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
     await host.cmd('draft.update', { settings: { minPeriods: 5, maxPeriods: 5 } });
     const t0 = Date.now();
-    await host.cmd('round.start');
+    await host.cmd('round.start', { begin: true });
     for (let i = 0; i < 5; i++) {
       await sleep(60);
       await host.cmd('round.game', { cmd: 'advance' });

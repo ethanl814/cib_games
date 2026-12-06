@@ -174,6 +174,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     sock.on('logout', handler(sock, () => hub.logout(sock.id), true));
     sock.on('action', handler(sock, (req: any) => hub.playerAction(sock.id, req)));
     sock.on('chat', handler(sock, (req: any) => hub.chat(sock.id, req)));
+    sock.on('ready', handler(sock, () => hub.ready(sock.id)));
     // practice bots: async (they connect back to this server), host only
     sock.on('bots', async (req: any, ack?: AckFn) => {
       let res: Ack<unknown>;

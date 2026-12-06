@@ -31,7 +31,7 @@ describe('each game runs to the end on its own timers', () => {
       const host = env.host;
       expect((await host.cmd('draft.new', { gameId: run.gameId, presetId: run.presetId })).ok).toBe(true);
       expect((await host.cmd('draft.update', { settings: run.settings })).ok).toBe(true);
-      expect((await host.cmd('round.start')).ok).toBe(true);
+      expect((await host.cmd('round.start', { begin: true })).ok).toBe(true);
 
       // watch the clock move the game along by itself
       const seen = new Set<string>();

@@ -70,7 +70,7 @@ describe('Throw with 15 players', () => {
   });
 
   it('plays a hand: bots trade, owners decide, hidden cards stay private, settlement is zero-sum', async () => {
-    expect((await host().cmd('round.start')).ok).toBe(true);
+    expect((await host().cmd('round.start', { begin: true })).ok).toBe(true);
     await waitFor(() => bots.every((b) => (b.view?.game as any)?.type === 'throw'), 3000, 'bots see the game');
     await sleep(3500); // let bots quote and trade in the opening window
 
@@ -149,7 +149,7 @@ describe('Throw with 15 players', () => {
     await host().cmd('draft.new', { gameId: 'throw', presetId: 'block2' });
     await host().cmd('draft.update', { settings: { hands: 1, maxDraws: 1, tradeSeconds: 5, decideSeconds: 3, drawTradeSeconds: 3, revealSeconds: 3, mcSims: 500 } });
     const t0 = Date.now();
-    await host().cmd('round.start');
+    await host().cmd('round.start', { begin: true });
     await waitFor(() => host().view.current.status === 'finished', 25_000, 'clock-driven round to finish');
     const took = (Date.now() - t0) / 1000;
     expect(took).toBeGreaterThan(10);
@@ -168,7 +168,7 @@ describe('Throw with 15 players', () => {
 
   it('computes every view for 15 players + host + screen quickly', async () => {
     await host().cmd('draft.new', { gameId: 'throw', presetId: 'block1' });
-    await host().cmd('round.start');
+    await host().cmd('round.start', { begin: true });
     await sleep(3000); // books fill up
     const hub = env.server.hub;
     const sids = hub.sessionIds();

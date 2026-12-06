@@ -156,6 +156,13 @@ export async function createContext({ name, url, players = 12, out = 'e2e-shots'
       );
       return pages;
     },
+    /** After Start round: the round opens on its rules; press Begin play to start the clock. */
+    async begin(host) {
+      const btn = host.getByRole('button', { name: 'Begin play' });
+      await btn.waitFor({ timeout: 10_000 });
+      await btn.click();
+      await btn.waitFor({ state: 'detached', timeout: 10_000 });
+    },
     /** Elements that stick out past the right edge of the screen (sideways scrolling on phones). */
     async overflow(page) {
       return page.evaluate(() => {

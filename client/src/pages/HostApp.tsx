@@ -3,6 +3,7 @@ import type { HostPayload, HostRoundInfo } from '../../../shared/types';
 import { ConnDot, ConnectionBanner, StandingsTable, standingsCsv } from '../components/common';
 import { LineupEditor, SettingsForm } from '../components/host';
 import { RunOfShow } from '../components/RunOfShow';
+import { BriefingBody } from '../components/Briefing';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
 import { cx, downloadText, money } from '../util';
@@ -134,7 +135,7 @@ export function HostApp() {
   if (!v) return <div className="page muted">Connecting…</div>;
 
   const connected = Object.fromEntries(v.players.map((p) => [p.id, p.connected]));
-  const live = v.current && (v.current.status === 'running' || v.current.status === 'paused') ? v.current : null;
+  const live = v.current && (v.current.status === 'briefing' || v.current.status === 'running' || v.current.status === 'paused') ? v.current : null;
   const showRestore = !!backup && backup.players > 0 && backup.eventId !== v.eventId && !adopted;
 
   return (
@@ -443,6 +444,7 @@ function NewRound({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
 
 function LiveRound({ v, r, cmd, connected }: { v: HostPayload; r: HostRoundInfo; cmd: Cmd; connected: Record<string, boolean> }) {
   const UI = GAME_UI[r.gameId]?.Host;
+  if (r.status === 'briefing') return <BriefingControls v={v} r={r} cmd={cmd} />;
   return (
     <div className="stack">
       <div className="panel row">
@@ -674,4 +676,61 @@ function HostChat({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
       </div>
     </details>
   );
+}
+
+/** While players read the rules: who's ready, the rules they're reading, and Begin play. */
+function BriefingControls({ v, r, cmd }: { v: HostPayload; r: HostRoundInfo; cmd: Cmd }) {
+  const names = Object.fromEntries(v.players.map((p) => [p.id, p]));
+  const humans = r.participants.filter((id) => !names[id]?.bot);
+  const readyHumans = humans.filter((id) => r.ready.includes(id));
+  const waiting = humans.filter((id) => !r.ready.includes(id)).map((id) => names[id]?.name ?? '?');
+  return (
+    <div className="stack">
+      <div className="panel briefing-host">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <div className="muted small">
+              {r.gameName}: {r.label}
+              {r.practice ? ' · practice' : ''}
+            </div>
+            <h2 style={{ margin: '4px 0' }}>Players are reading the rules</h2>
+            <div>
+              <b className="num">{readyHumans.length}</b> of {humans.length} players ready{waiting.length > 0 && waiting.length <= 8 && <span className="muted"> · waiting for {waiting.join(', ')}</span>}
+            </div>
+          </div>
+          <div className="row">
+            <button
+              className="danger"
+              onClick={() => {
+                if (window.confirm('Cancel this round? Nothing counts and you can set it up again.')) void cmd('round.abort');
+              }}
+            >
+              Cancel
+            </button>
+            <button className="primary big-btn" onClick={() => cmd('round.begin')}>
+              Begin play
+            </button>
+          </div>
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          The projector shows the same rules. Walk the room through them, then press Begin play: the clock starts for everyone at once. You don&apos;t have to wait for everyone to press ready.
+        </p>
+      </div>
+      {v.game != null && GAME_UI[r.gameId] && (
+        <details className="panel" open>
+          <summary>What players are reading</summary>
+          <div style={{ marginTop: 10 }}>
+            <BriefingBody doc={GAME_UI[r.gameId].briefing(hostBriefingView(v.game, r.gameId), { mode: 'host' })} mode="host" />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** The host's game view has the same rules fields the briefing needs, under slightly different names. */
+function hostBriefingView(g: any, gameId: string): any {
+  if (gameId === 'cartel') return { ...g, rules: { ...g.settings }, groups: (g.groups ?? []).map((x: any) => ({ members: x.members })), totalPeriods: g.settings?.showPeriodCount ? g.totalPeriods : null };
+  if (gameId === 'throw' || gameId === 'peg') return { ...g, rules: { ...g.settings } };
+  return g;
 }
