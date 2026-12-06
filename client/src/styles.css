@@ -869,6 +869,8 @@ body[data-page='screen'] {
 .peg-strip {
   display: block;
   max-width: 100%;
+}
+
 /* ---------- throw */
 .throw-player > * + * {
   margin-top: 10px;
