@@ -1,4 +1,4 @@
-// End-to-end over real sockets: a server, a host and 15 bot players.
+// End-to-end over real sockets: a server, a host and 15 bot players (the platform, on Throw and Turf).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,8 @@ let dataDir: string;
 let server: RunningServer;
 let host: HostClient;
 const bots: Bot[] = [];
-const strategies = ['collude', 'grim', 'undercut', 'random'];
+const game = () => host.view?.game as any;
+const strategies = ['fair', 'taker', 'thrower', 'random'];
 
 async function boot() {
   return startServer({ port: 0, hostKey: KEY, dataDir, clientDir: null, tickMs: 20, log: () => {} });
@@ -30,7 +31,7 @@ afterAll(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-describe('platform + Spread Cartel over sockets', () => {
+describe('platform over sockets (Throw and Turf)', () => {
   it('rejects a wrong host key and accepts the right one', async () => {
     const bad = new HostClient(server.url, 'nope');
     expect((await bad.connect()).ok).toBe(false);
@@ -59,69 +60,56 @@ describe('platform + Spread Cartel over sockets', () => {
     second.disconnect();
   });
 
-  it('builds a lineup, runs a round, and keeps hidden information hidden', async () => {
-    let r = await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
+  it('builds a lineup, runs a round, and keeps every table’s information at that table', async () => {
+    let r = await host.cmd('draft.new', { gameId: 'throw', presetId: 'block1' });
     expect(r.ok).toBe(true);
-    r = await host.cmd('draft.update', { settings: { minPeriods: 6, maxPeriods: 6, periodSeconds: 60 } });
+    r = await host.cmd('draft.update', { settings: { hands: 1, tradeSeconds: 60, decideSeconds: 60, drawTradeSeconds: 60, revealSeconds: 60 } });
     expect(r.ok).toBe(true);
-    await waitFor(() => host.view?.draft?.settings?.minPeriods === 6, 10000, 'draft update');
-    const lineup = host.view.draft.lineup;
-    expect(lineup.groups.map((g: string[]) => g.length).sort()).toEqual([3, 4, 4, 4]);
+    await waitFor(() => host.view?.draft?.settings?.hands === 1, 10000, 'draft update');
+    expect(host.view.draft.lineup.groups.map((g: string[]) => g.length)).toEqual([5, 5, 5]);
 
     r = await host.cmd('round.start', { begin: true });
     expect(r.ok).toBe(true);
     await waitFor(() => bots.every((b) => (b.view?.game as any)?.status === 'running'), 10000, 'all bots see the round');
 
     const v = bots[0].view!.game as any;
-    expect(v.type).toBe('cartel');
-    expect(v.totalPeriods).toBeNull(); // hidden length
-    expect(v.rivalQuotes).toBeNull();
-    // A player's game data never mentions players outside their group (standings are public anyway)
-    const myGroup = new Set(v.group.members.map((m: any) => m.id));
-    const gameJson = JSON.stringify(bots[0].view!.game);
-    for (const b of bots) {
-      if (!myGroup.has(b.playerId)) expect(gameJson).not.toContain(b.playerId!);
-    }
-  });
-
-  it('delivers group chat only to the group', async () => {
-    const sender = bots[0];
-    const res = await sender.action({ type: 'chat', text: 'hold 4 ticks?' });
-    expect(res.ok).toBe(true);
-    const groupIds = new Set((sender.view!.game as any).group.members.map((m: any) => m.id));
-    await sleep(400); // others catch up on the next throttled broadcast
-    for (const b of bots) {
-      const sees = JSON.stringify((b.view!.game as any).chat).includes('hold 4 ticks?');
-      expect(sees).toBe(groupIds.has(b.playerId));
-    }
+    expect(v.type).toBe('throw');
+    // a player's game data never mentions players at other tables
+    const table = new Set(game().tables.find((t: any) => t.humans.some((h: any) => h.id === bots[0].playerId)).humans.map((h: any) => h.id));
+    const gameJson = JSON.stringify(v);
+    for (const b of bots) if (!table.has(b.playerId)) expect(gameJson).not.toContain(b.playerId!);
+    // and only its owner sees a seat's secret dice
+    expect(v.seats.filter((s: any) => s.hidden !== null)).toHaveLength(1);
   });
 
   it('survives a player dropping and rejoining mid-round', async () => {
     const b = bots[5];
-    const before = (b.view!.game as any).group.label;
+    const before = (b.view!.game as any).table.label;
+    const seat = (b.view!.game as any).mySeat;
     b.disconnect();
     await waitFor(() => host.view.players.find((p: any) => p.id === b.playerId)?.connected === false, 10000, 'host sees disconnect');
     await host.cmd('round.game', { cmd: 'advance' }); // the game goes on without them
     await b.connect(); // reconnects with its saved token
-    await waitFor(() => (b.view?.game as any)?.group?.label === before, 10000, 'rejoined view');
+    await waitFor(() => (b.view?.game as any)?.table?.label === before, 10000, 'rejoined view');
     expect(b.view!.me!.id).toBe(b.playerId);
-    expect((b.view!.game as any).resolved).toBeGreaterThanOrEqual(1);
+    expect((b.view!.game as any).mySeat).toBe(seat);
+    expect((b.view!.game as any).phase).toBe('decide');
   });
 
   it('runs on the real clock: pause holds time, resume continues', async () => {
-    await host.cmd('round.game', { cmd: 'setPeriodSeconds', args: { seconds: 3 } });
-    await host.cmd('round.game', { cmd: 'advance' });
-    const p = (host.view.game as any).period;
+    await host.cmd('round.game', { cmd: 'setSeconds', args: { phase: 'drawTrade', seconds: 3 } });
+    await host.cmd('round.game', { cmd: 'advance' }); // decide -> trading after roll 1, 3 s
+    await waitFor(() => game().phase === 'trade' && game().drawRound === 1, 3000, 'trading after roll 1');
     await host.cmd('round.pause');
     await sleep(3500);
-    expect((host.view.game as any).period).toBe(p);
+    expect(game().phase).toBe('trade');
+    expect(game().drawRound).toBe(1);
     await host.cmd('round.resume');
-    await waitFor(() => (host.view.game as any).period === p + 1 || host.view.current.status === 'finished', 10000, 'clock advanced the period');
+    await waitFor(() => game().phase !== 'trade' || host.view.current.status === 'finished', 10000, 'clock moved the phase on');
   });
 
-  it('finishes, scores everyone, and reveals the quotes', async () => {
+  it('finishes, scores everyone, and reveals every seat', async () => {
     while (host.view.current.status !== 'finished') {
-      await sleep(50); // give bots a moment to quote
       const r = await host.cmd('round.game', { cmd: 'advance' });
       if (!r.ok) break;
       await sleep(30);
@@ -130,25 +118,24 @@ describe('platform + Spread Cartel over sockets', () => {
     const results = host.view.current.results;
     expect(Object.keys(results)).toHaveLength(15);
     const st = host.view.standings;
-    expect(st.games.map((g: any) => g.gameId)).toEqual(['cartel']);
-    const pts: number[] = st.rows.map((row: any) => row.perGame.cartel.rankPoints);
-    // Every group faces the same market draws, so players in different groups can tie exactly,
-    // even for first place (tied players share averaged points). So: top > 50, and the top
-    // row's points match its rank and tie count.
-    const top = st.rows.filter((r: any) => r.perGame.cartel.rank === 1).length;
+    expect(st.games.map((g: any) => g.gameId)).toEqual(['throw']);
+    const pts: number[] = st.rows.map((row: any) => row.perGame.throw.rankPoints);
+    // tied players share averaged points, so the top row's points match its rank and tie count,
+    // and the average is always exactly 50
+    const top = st.rows.filter((r: any) => r.perGame.throw.rank === 1).length;
     expect(Math.max(...pts)).toBeCloseTo((100 * (15 - (1 + top) / 2)) / 14, 6);
-    // ties share averaged points, so the average is always exactly 50
     expect(pts.reduce((a, b) => a + b, 0) / pts.length).toBeCloseTo(50, 6);
-    await waitFor(() => !!(bots[0].view?.game as any)?.reveal, 10000, 'reveal');
-    expect((bots[0].view!.game as any).reveal.periods.length).toBe(6);
+    await waitFor(() => !!(bots[0].view?.game as any)?.result, 10000, 'reveal');
+    expect((bots[0].view!.game as any).seats.every((s: any) => s.hidden !== null)).toBe(true);
   });
 
   it('a practice round does not change the standings', async () => {
     const before = JSON.stringify(host.view.standings.rows.map((r: any) => [r.playerId, r.total]));
-    await host.cmd('draft.new', { gameId: 'cartel', presetId: 'tutorial' });
+    await host.cmd('draft.new', { gameId: 'turf', presetId: 'tutorial' });
     expect(host.view.draft.presetId).toBe('tutorial');
     expect(host.view.draft.practice).toBe(true);
     await host.cmd('round.start', { begin: true });
+    await host.cmd('round.game', { cmd: 'advance' });
     await host.cmd('round.finish');
     await waitFor(() => host.view.current.practice === true && host.view.current.status === 'finished', 10000, 'practice finished');
     expect(JSON.stringify(host.view.standings.rows.map((r: any) => [r.playerId, r.total]))).toBe(before);
@@ -174,7 +161,7 @@ describe('platform + Spread Cartel over sockets', () => {
   });
 
   it('pauses a live round across a restart instead of losing it', async () => {
-    await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
+    await host.cmd('draft.new', { gameId: 'turf', presetId: 'round1' });
     await host.cmd('round.start', { begin: true });
     await waitFor(() => host.view.current?.status === 'running', 10000, 'running');
     host.disconnect();
@@ -189,7 +176,7 @@ describe('platform + Spread Cartel over sockets', () => {
     await host.cmd('round.abort');
   });
 
-  it('handles 40 simultaneous players', async () => {
+  it('handles 40 simultaneous players on one map', async () => {
     const crowd: Bot[] = [];
     await Promise.all(
       Array.from({ length: 40 }, async (_, i) => {
@@ -198,17 +185,18 @@ describe('platform + Spread Cartel over sockets', () => {
         crowd.push(b);
       }),
     );
-    await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
-    await host.cmd('draft.update', { settings: { minPeriods: 5, maxPeriods: 5 } });
+    await host.cmd('draft.new', { gameId: 'turf', presetId: 'round1' });
     const t0 = Date.now();
     await host.cmd('round.start', { begin: true });
-    for (let i = 0; i < 5; i++) {
-      await sleep(60);
+    // the crowd places and locks in; each turn ends as soon as everyone still online is done, or by the host
+    for (let i = 0; i < 12 && host.view.current.status !== 'finished'; i++) {
+      await sleep(150);
       await host.cmd('round.game', { cmd: 'advance' });
     }
     await waitFor(() => host.view.current.status === 'finished', 10000, 'crowd round finished');
     expect(Object.keys(host.view.current.results).length).toBeGreaterThanOrEqual(40);
-    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(game().history.length).toBeGreaterThanOrEqual(1);
+    expect(Date.now() - t0).toBeLessThan(10000);
     for (const b of crowd) b.disconnect();
   });
 });

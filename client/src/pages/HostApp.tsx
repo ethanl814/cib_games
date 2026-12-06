@@ -730,7 +730,6 @@ function BriefingControls({ v, r, cmd }: { v: HostPayload; r: HostRoundInfo; cmd
 
 /** The host's game view has the same rules fields the briefing needs, under slightly different names. */
 function hostBriefingView(g: any, gameId: string): any {
-  if (gameId === 'cartel') return { ...g, rules: { ...g.settings }, groups: (g.groups ?? []).map((x: any) => ({ members: x.members })), totalPeriods: g.settings?.showPeriodCount ? g.totalPeriods : null };
   if (gameId === 'throw' || gameId === 'peg') return { ...g, rules: { ...g.settings } };
   return g;
 }

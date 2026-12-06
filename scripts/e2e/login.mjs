@@ -108,14 +108,15 @@ export async function run(ctx) {
   await iphone.getByRole('button', { name: "I've read it" }).tap();
   await iphone.getByText("You're ready").waitFor();
   await ctx.begin(host);
-  await iphone.getByRole('heading', { name: 'Your quote' }).waitFor();
-  await iphone.locator('.width-buttons button').nth(3).tap();
+  await iphone.locator('.throw-seat.mine').waitFor();
+  // trade from the phone: take an offer on someone else's seat
+  await iphone.locator('.throw-seat:not(.mine)').first().getByRole('button', { name: /^Buy at \d+$/ }).tap();
   await iphone.waitForTimeout(300);
   await shot(iphone, 'login-4-iphone-in-round');
   const wide = await ctx.overflow(iphone);
   if (wide.length) throw new Error('iPhone page scrolls sideways because of:\n  ' + wide.join('\n  '));
   await iphone.reload();
-  await iphone.getByRole('heading', { name: 'Your quote' }).waitFor({ timeout: 10_000 });
+  await iphone.locator('.throw-seat.mine').waitFor({ timeout: 10_000 });
 
   step('an Android phone joining mid-round waits for the next one; the host adds them');
   const pixel = await ctx.newDevicePage('Pixel 7', 'pixel');
@@ -127,38 +128,39 @@ export async function run(ctx) {
   await host.getByText('7 players in').waitFor();
   await host.getByRole('button', { name: /Start round/ }).click();
   await ctx.begin(host);
-  await pixel.getByRole('heading', { name: 'Your quote' }).waitFor();
+  await pixel.locator('.throw-seat.mine').waitFor();
   await shot(pixel, 'login-5-android-in-round');
 
   step('sidebar: rules during the game; chat to everyone and privately');
   await A.getByRole('button', { name: 'Rules', exact: true }).click();
-  await A.locator('.sidebar').getByText('Spread Cartel').first().waitFor();
+  await A.locator('.sidebar').getByText('Throw').first().waitFor();
+  await A.locator('.sidebar').getByText(/two secret dice/).first().waitFor();
   await A.locator('.sidebar').getByText('Your login is your name and PIN').waitFor();
   await shot(A, 'login-6-sidebar-rules', false);
   await A.locator('.sidebar').getByRole('button', { name: /^Chat/ }).click();
-  await A.locator('.compose input').fill('Anyone want to hold 4 ticks?');
+  await A.locator('.compose input').fill('Anyone selling Seat 3?');
   await A.locator('.compose').getByRole('button', { name: 'Send' }).click();
   // Jordan (laptop B) messages Alex privately
   await B.getByRole('button', { name: /^Chat/ }).click();
   await B.locator('select.new-dm').selectOption({ label: 'Alex K' });
   await A.waitForTimeout(600);
-  await B.locator('.compose input').fill('psst: undercut them in period 5');
+  await B.locator('.compose input').fill('psst: my seat is weak, sell it');
   await B.locator('.compose').getByRole('button', { name: 'Send' }).click();
   await A.locator('.sidebar .channel', { hasText: 'Jordan L' }).click();
-  await A.getByText('psst: undercut them in period 5').waitFor();
+  await A.getByText('psst: my seat is weak, sell it').waitFor();
   await shot(A, 'login-7-sidebar-chat', false);
   // Priya sees the room message but not the private one
   await C.getByRole('button', { name: /^Chat/ }).click();
-  await C.getByText('Anyone want to hold 4 ticks?').waitFor();
+  await C.getByText('Anyone selling Seat 3?').waitFor();
   if ((await C.locator('body').innerText()).includes('psst')) throw new Error('a private message leaked to a third player');
   // the host can read it
   await host.getByText('Chat', { exact: true }).first().click();
   await host.getByText(/Alex K and Jordan L|Jordan L and Alex K/).first().waitFor();
 
-  step('phones in Throw and The Peg');
+  step('phones in Turf and The Peg');
   await host.getByRole('button', { name: /End round/ }).click();
   for (const [idx, name, ready] of [
-    [3, 'throw', (pg) => pg.locator('.throw-player, .throw-seats').first()],
+    [4, 'turf', (pg) => pg.locator('.turf-map canvas').first()],
     [7, 'peg', (pg) => pg.getByText(/signal|committee/i).first()],
   ]) {
     await host.locator('.ros-step').nth(idx).getByRole('button', { name: /Set up|Again/ }).click();
@@ -172,6 +174,13 @@ export async function run(ctx) {
     await ctx.begin(host);
     for (const [label, ph] of [['iphone', iphone], ['android', pixel]]) {
       await ready(ph).waitFor({ timeout: 10_000 });
+      if (name === 'turf') {
+        // place a store with a tap on the map
+        const c = ph.locator('.turf-map canvas').first();
+        const b = await c.boundingBox();
+        await c.tap({ position: { x: b.width * (label === 'iphone' ? 0.3 : 0.7), y: b.height * 0.5 } });
+        await ph.getByText('Placed.').waitFor();
+      }
       await ph.waitForTimeout(400);
       await shot(ph, `login-9-${label}-${name}`);
       const wide = await ctx.overflow(ph);

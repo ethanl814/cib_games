@@ -3,7 +3,7 @@
 // button, and shows the join screen between games. Checks the projector follows each round, that
 // the final standings combine all three games, and that they stay private to the host.
 
-const GAME_TITLES = { cartel: 'Spread Cartel', throw: 'Throw', peg: 'The Peg' };
+const GAME_TITLES = { throw: 'Throw', turf: 'Turf', peg: 'The Peg' };
 
 export async function run(ctx) {
   const { step, shot } = ctx;
@@ -42,21 +42,33 @@ export async function run(ctx) {
     // the projector switched back to the game by itself
     await screen.getByText(gameName).first().waitFor({ timeout: 10_000 });
     // a few players act through their own UI, the rest play defaults
-    if (gameName === GAME_TITLES.cartel) {
-      await Promise.all(players.slice(0, 5).map((p, k) => p.locator('.width-buttons button').nth(2 + (k % 3)).click()));
+    if (gameName === GAME_TITLES.turf) {
+      // five players put their stores down by clicking the map
+      await Promise.all(
+        players.slice(0, 5).map(async (p, k) => {
+          const c = p.locator('.turf-map canvas').first();
+          await c.waitFor();
+          const b = await c.boundingBox();
+          await c.click({ position: { x: b.width * (0.15 + 0.17 * k), y: b.height * (0.3 + 0.1 * (k % 3)) } });
+        }),
+      );
+      if (title.includes('Round 1')) {
+        await shot(players[0], 'player-turf');
+        await shot(host, 'host-1-live-turf');
+      }
     } else if (gameName === GAME_TITLES.peg) {
       await players[0].getByText(GAME_TITLES.peg).first().waitFor();
     } else {
       await players[0].getByText('Throw').first().waitFor();
-    }
-    if (i === 0) {
-      await shot(players[0], 'player-cartel');
-      await shot(host, 'host-1-live-cartel');
+      if (i === 0) {
+        await shot(players[0], 'player-throw');
+        await shot(host, 'host-1-live-throw');
+      }
     }
 
     // fast-forward until the round ends
     for (let k = 0; k < 400; k++) {
-      const skip = host.getByRole('button', { name: /^Next (period|phase) now$/ });
+      const skip = host.getByRole('button', { name: /^(Next (phase|turn) now|End this turn now|Finish now)$/ });
       if ((await host.getByRole('button', { name: /Pause|Resume/ }).count()) === 0) break;
       if (await skip.count()) await skip.first().click().catch(() => {});
       await host.waitForTimeout(90);

@@ -118,6 +118,8 @@ export class Bot {
       }
       return;
     }
+    // 'idle' bots join and read the rules but never play (tests use them as silent players)
+    if (this.opts.strategy === 'idle') return;
     const handler = GAME_BOTS[g.type];
     if (!handler) return;
     try {

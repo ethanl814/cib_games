@@ -1,6 +1,6 @@
 // The whole night, end to end over real sockets: 15 bots play every step of the host's run of
 // show (all three games, practice and scored rounds) while connections drop, and the server
-// restarts mid-round in Throw and in The Peg. Then the combined standings are checked.
+// restarts mid-round in Throw, Turf and The Peg. Then the combined standings are checked.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RUN_OF_SHOW } from '../client/src/runOfShow.js';
 import type { Bot } from '../scripts/botlib.js';
@@ -12,11 +12,11 @@ let bots: Bot[] = [];
 
 /** Shorter rounds so the night runs in seconds; the host's advance drives every phase anyway. */
 const FAST: Record<string, Record<string, unknown>> = {
-  cartel: { minPeriods: 5, maxPeriods: 5 },
   throw: { hands: 2 },
+  turf: { turns: 3 },
   peg: { roundsPerEpisode: 2 },
 };
-const RESTART_IN = new Set(['throw:block2', 'peg:standard']);
+const RESTART_IN = new Set(['throw:block2', 'turf:round2', 'peg:standard']);
 
 beforeAll(async () => {
   env = await startTestEnv({ broadcastMs: 100 });
@@ -90,7 +90,7 @@ describe('a full night: every run-of-show step, all three games, 15 players', ()
     // ---- combined standings
     const host = env.host;
     const st = host.view.standings;
-    expect(st.games.map((g: any) => g.gameId).sort()).toEqual(['cartel', 'peg', 'throw']);
+    expect(st.games.map((g: any) => g.gameId).sort()).toEqual(['peg', 'throw', 'turf']);
     for (const g of st.games) expect(g.scoredRounds, g.gameId).toBe(expectedScored[g.gameId]);
     expect(st.rows).toHaveLength(15);
     for (const row of st.rows) {

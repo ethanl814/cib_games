@@ -75,18 +75,18 @@ describe('timing', () => {
   });
 
   it('counts an action that arrives just after the visible deadline (latency grace)', async () => {
-    await env.host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' });
-    await env.host.cmd('draft.update', { settings: { periodSeconds: 3, minPeriods: 3, maxPeriods: 3 } });
+    await env.host.cmd('draft.new', { gameId: 'turf', presetId: 'tutorial' });
+    await env.host.cmd('draft.update', { settings: { firstTurnSeconds: 10 } });
     await env.host.cmd('round.start', { begin: true });
-    // first period runs 3 s + 5 s bonus; aim for ~120 ms after the deadline players see
-    const deadline = (env.host.view.game as any).periodEndsAt as number;
+    // aim for ~120 ms after the deadline players see
+    const deadline = (env.host.view.game as any).phaseEndsAt as number;
     const target = bots[0];
     await waitFor(() => Date.now() >= deadline + 120, 15000, 'just past the deadline');
-    const res = await target.action({ type: 'quote', width: 7 });
+    const res = await target.action({ type: 'place', x: 1, y: 2 });
     expect(res.ok).toBe(true);
-    await waitFor(() => (env.host.view.game as any).resolved >= 1, 5000, 'period 1 resolved');
-    const p1 = (env.host.view.game as any).groups.flatMap((g: any) => g.periods).find((p: any) => p.period === 1 && p.widths[target.playerId!] !== undefined);
-    expect(p1.widths[target.playerId!]).toBe(7);
+    await waitFor(() => (env.host.view.game as any).history?.length >= 1, 5000, 'turn 1 resolved');
+    const t1 = (env.host.view.game as any).history[0];
+    expect(t1.stores[target.playerId!]).toMatchObject({ x: 1, y: 2 });
     await env.host.cmd('round.abort');
   });
 });
@@ -130,14 +130,14 @@ describe('briefing before a round', () => {
     const host = env.host;
     await host.cmd('event.reset', { confirm: 'RESET' });
     const fresh = await joinBots(env.server.url, 4, { prefix: 'Reader', strategy: 'idle' });
-    expect((await host.cmd('draft.new', { gameId: 'cartel', presetId: 'standard' })).ok).toBe(true);
+    expect((await host.cmd('draft.new', { gameId: 'turf', presetId: 'round1' })).ok).toBe(true);
     expect((await host.cmd('round.start')).ok).toBe(true);
     expect(host.view.current.status).toBe('briefing');
-    // the game exists (players get their group for the briefing) but its clock is held
-    await waitFor(() => fresh.every((b) => b.view?.round?.status === 'briefing' && (b.view?.game as any)?.group), 5000, 'briefing reaches players');
-    expect((host.view.game as any).periodEndsAt).toBeNull();
+    // the game exists (players get the map for the briefing) but its clock is held
+    await waitFor(() => fresh.every((b) => b.view?.round?.status === 'briefing' && (b.view?.game as any)?.map), 5000, 'briefing reaches players');
+    expect((host.view.game as any).phaseEndsAt).toBeNull();
     // moves are refused until the host begins; skipping ahead is refused too
-    const refused = await fresh[0].emit('action', { roundId: host.view.current.id, action: { type: 'quote', width: 3 } });
+    const refused = await fresh[0].emit('action', { roundId: host.view.current.id, action: { type: 'place', x: 3, y: 3 } });
     expect(refused.ok).toBe(false);
     expect(refused.error).toMatch(/host says go/i);
     expect((await host.cmd('round.game', { cmd: 'advance' })).ok).toBe(false);
@@ -148,10 +148,10 @@ describe('briefing before a round', () => {
     const before = Date.now();
     expect((await host.cmd('round.begin')).ok).toBe(true);
     expect(host.view.current.status).toBe('running');
-    const endsAt = (host.view.game as any).periodEndsAt as number;
-    // the first period gets its full length from Begin (15 s + 5 s first-period bonus)
-    expect(endsAt - before).toBeGreaterThan(19_000);
-    expect((await fresh[0].action({ type: 'quote', width: 3 })).ok).toBe(true);
+    const endsAt = (host.view.game as any).phaseEndsAt as number;
+    // the first turn gets its full length from Begin (100 s)
+    expect(endsAt - before).toBeGreaterThan(99_000);
+    expect((await fresh[0].action({ type: 'place', x: 3, y: 3 })).ok).toBe(true);
     await host.cmd('round.abort');
     for (const b of fresh) b.disconnect();
   });

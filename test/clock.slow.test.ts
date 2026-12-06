@@ -20,8 +20,9 @@ afterAll(async () => {
 });
 
 const RUNS: { gameId: string; presetId: string; settings: Record<string, unknown>; maxSeconds: number }[] = [
-  { gameId: 'cartel', presetId: 'leniency', settings: { periodSeconds: 3, minPeriods: 4, maxPeriods: 4, auditProb: 0.5 }, maxSeconds: 40 },
   { gameId: 'throw', presetId: 'block2', settings: { hands: 1, tradeSeconds: 5, decideSeconds: 3, drawTradeSeconds: 3, revealSeconds: 3, mcSims: 600 }, maxSeconds: 60 },
+  // Turf ends each turn early once every bot has pressed "I'm done"; the results phases run on the clock
+  { gameId: 'turf', presetId: 'round2', settings: { turns: 3, firstTurnSeconds: 10, turnSeconds: 10, revealSeconds: 3 }, maxSeconds: 60 },
   { gameId: 'peg', presetId: 'standard', settings: { maxEpisodes: 2, roundsPerEpisode: 2, policySeconds: 5, attackSeconds: 5, resultSeconds: 2, revealSeconds: 3 }, maxSeconds: 90 },
 ];
 
@@ -38,7 +39,7 @@ describe('each game runs to the end on its own timers', () => {
       const t0 = Date.now();
       while (host.view.current.status !== 'finished') {
         const g = host.view.game as any;
-        seen.add(JSON.stringify([g.period, g.hand, g.phase, g.drawRound, g.episode ?? g.current, g.round]));
+        seen.add(JSON.stringify([g.turn, g.hand, g.phase, g.drawRound, g.episode ?? g.current, g.round]));
         if (Date.now() - t0 > run.maxSeconds * 1000) throw new Error(`${run.gameId} did not finish on its own in ${run.maxSeconds}s`);
         await sleep(200);
       }

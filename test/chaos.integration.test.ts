@@ -47,22 +47,19 @@ async function reconnectAll() {
 }
 
 describe('chaos: drops, reconnects and a restart while 15 players play', () => {
-  it('Spread Cartel survives', async () => {
+  it('Turf survives', async () => {
     const host = () => env.host;
-    expect((await host().cmd('draft.new', { gameId: 'cartel', presetId: 'leniency' })).ok).toBe(true);
-    await host().cmd('draft.update', { settings: { minPeriods: 14, maxPeriods: 14, periodSeconds: 60, auditProb: 0.3 } });
+    expect((await host().cmd('draft.new', { gameId: 'turf', presetId: 'round2' })).ok).toBe(true);
+    await host().cmd('draft.update', { settings: { turns: 6, firstTurnSeconds: 60, turnSeconds: 60 } });
     expect(host().view.draft.lineup.groups.flat()).toHaveLength(15);
     expect((await host().cmd('round.start', { begin: true })).ok).toBe(true);
 
     let stop = startChaos();
     for (let i = 0; i < 6; i++) {
       await sleep(250);
-      // some bots also chat and report under chaos
+      // some bots also chat in the room under chaos
       const b = bots[i % bots.length];
-      if (b.socket) {
-        void b.action({ type: 'chat', text: `msg ${i}` });
-        if (i % 3 === 0) void b.action({ type: 'report' });
-      }
+      if (b.socket) void b.emit('chat', { to: 'room', text: `msg ${i}` });
       expect((await host().cmd('round.game', { cmd: 'advance' })).ok).toBe(true);
     }
     await stop();
@@ -89,10 +86,10 @@ describe('chaos: drops, reconnects and a restart while 15 players play', () => {
     for (const b of bots) {
       const g = b.view!.game as any;
       expect(g.status).toBe('finished');
-      expect(g.pnl).toBe(results[b.playerId!].pnl);
+      expect(g.myTotal).toBeCloseTo(results[b.playerId!].pnl, 2);
     }
-    // 14 periods resolved in every group
-    for (const grp of (host().view.game as any).groups) expect(grp.periods).toHaveLength(14);
+    // all 6 turns were scored
+    expect((host().view.game as any).history).toHaveLength(6);
     const st = host().view.standings;
     expect(st.rows).toHaveLength(15);
   });

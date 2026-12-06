@@ -29,6 +29,6 @@ describe('styles.css', () => {
   });
 
   it('styles every game and the shared chrome', () => {
-    for (const sel of ['.cartel-layout', '.throw-player', '.peg-strip', '.sidebar', '.ros-step', '.screen']) expect(css).toContain(sel);
+    for (const sel of ['.throw-player', '.die', '.turf-layout', '.turf-map', '.peg-strip', '.sidebar', '.ros-step', '.screen']) expect(css).toContain(sel);
   });
 });

@@ -1,8 +1,8 @@
 // Run real-browser scenarios, each against a fresh built server and browser.
 //
 //   npm run build && npm run e2e                     # every scenario
-//   npm run e2e -- cartel --players 15 --scale 2     # one scenario, 15 players, retina screenshots
-//   npm run e2e -- cartel --url https://x.onrender.com   # against a deployed server (no crash test)
+//   npm run e2e -- turf --players 15 --scale 2       # one scenario, 15 players, retina screenshots
+//   npm run e2e -- turf --url https://x.onrender.com     # against a deployed server (no crash test)
 //
 // Screenshots go to e2e-shots/<scenario>/ (or --out DIR). Exit code 1 if any scenario fails or any
 // page logs an error.
