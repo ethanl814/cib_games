@@ -6,23 +6,18 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 
 | Order | Game | Role in the night | Length |
 |---|---|---|---|
-| 1 | **Spread Cartel** | Opener. Simple controls, so it also teaches the platform | ~25 min |
-| 2 | **Throw** | Main event: the card game, live trading | ~40 min |
+| 1 | **Throw** (dice) | Opener and main trading game: live order book on which seat wins; owners secretly control their rolls | ~40 min |
+| 2 | **Turf** | Everyone against everyone at once on one city map; the best spot depends on where the room goes | ~25 min |
 | 3 | **The Peg** | Finale: asymmetric information, and the one team game | ~35 min |
 
-**Why these three**
+**Why these three** (revised after the first walkthrough)
 
-- **They cover what we asked for:** a card/trading game (Throw), an asymmetric-information game (The Peg) and one game with mixed teams (Peg committees). Spread Cartel adds repeated-game theory and inference from noisy feedback.
-- **Build risk is staggered.** Cartel and Peg are round-based: everyone submits, the server resolves, no live order book. Only Throw needs real-time trading. If time runs short, two games are still safe.
-- **They scale.** All three work from about 8 to 20+ players without redesign (see below).
-- **They run in short cycles** (a period, a hand, an episode), so the host can stop at any boundary to fit the clock, and a player who drops out doesn't wreck anyone else's game.
+- **Each has no obvious answer.** In Throw the best way to play your seat depends on how boldly the rest of the table rolls, and the secret dice make every trade a guess about what the owner knows. In Turf the best square depends on where everyone else goes, and the room keeps shifting. In The Peg an attack pays only if enough of the room attacks too.
+- **Different skills.** Throw: pricing and reading order flow. Turf: out-thinking the room (level-k reasoning, crowding). The Peg: coordination under private information, plus one turn defending as a committee.
+- **Nobody starts ahead.** Throw moved from blackjack to an original dice game so card players have no head start; Turf and The Peg are new to everyone.
+- **What changed:** Spread Cartel was dropped: its one-number-per-period choice felt like it had an obvious answer (undercut). The blackjack version of Throw was replaced by dice. Both are kept in `reserve/`.
 
-**Why not the other two, yet**
-
-- **Margin Call** is the best game on paper but the most likely to break live. Price impact, a margin engine and liquidation cascades need heavy simulation to balance; if predation happens instantly or never, the round is dead. Build it for session 2, on top of Throw's order book.
-- **Data Room** is mostly solo, quiet and long. Better as a take-home or a separate research night.
-
-## Comparison
+## Comparison (original candidates)
 
 | | Spread Cartel | Throw | The Peg | Margin Call | Data Room |
 |---|---|---|---|---|---|
@@ -39,35 +34,35 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 | Time | Block |
 |---|---|
 | 0:00 | Doors. Everyone joins with name + PIN; the lobby is on the projector |
-| 0:10 | **Spread Cartel.** Explain (3 min), practice round with rivals' quotes visible (4), Round 1 (20 periods, ~7), regroup, Round 2 with leniency on (~7), debrief (2) |
-| 0:35 | Break |
-| 0:40 | **Throw.** Explain (5), 2 practice hands, 9 scored hands in 3 blocks, tables reshuffled between blocks |
-| 1:20 | **The Peg.** Explain (6), practice episode, one scored episode per committee rotation (15 players = 5 episodes of ~4 min) |
-| 1:55 | Final reveal (host reads the top places) and debrief |
+| 0:10 | **Throw.** Read the briefing together (3 min), 2 practice hands, 6 scored hands in 3 blocks, tables reshuffled between blocks |
+| 0:50 | Break |
+| 1:00 | **Turf.** Briefing (2), practice (3 turns), Round 1 (4 turns), Round 2 with city events (4 turns), debrief |
+| 1:25 | **The Peg.** Briefing (3), practice episode, one scored episode per committee rotation (15 players = 5 episodes of ~4 min) |
+| 2:00 | Final reveal (host reads the top places) and debrief |
 
 **Difficulty ramps inside each game** (host-controlled; these are the defaults):
 
-- **Cartel:** practice with quotes visible → Round 1 with quotes hidden → Round 2 regrouped, leniency on, more toxic flow.
 - **Throw:** block 1 bans shorting your own seat (pure odds + flow) → block 2 allows it, owner bonus on → block 3 adds Form 4 disclosure.
+- **Turf:** practice with free moves → Round 1 with a $100 move fee → Round 2 adds a city event every turn and a double-points last turn.
 - **Peg:** early episodes without the public statement → later episodes unlock the statement and early devaluation.
 
 ## Players, groups and rotation
 
 - **Identity:** name + 4-digit PIN at join. A player can rejoin from any laptop with the same name and PIN; all state lives on the server.
 - **Grouping:** the server assigns groups/tables each round to minimize repeat pairings (a greedy pass that penalizes pairs who've already played together). The host can override by hand.
-- **Odd counts:** Throw fills empty seats with **house seats** (draw to 17, never trade). Cartel allows groups of 3–4. Peg committee size is a setting (2–3).
-- **Late arrivals** join at the next round. A player who disconnects gets a passive default: Cartel keeps their last spread, Throw auto-plays their seat (stand on 17), Peg means no attack.
+- **Odd counts:** Throw fills empty seats with **house seats** (roll while under 14, never trade). Turf puts everyone on one map, scaled to 800 customers per player. Peg committee size is a setting (2–3).
+- **Late arrivals** join at the next round. A player who disconnects gets a passive default: Throw plays their seat by the house rule, Turf keeps their store where it was, The Peg keeps their last attack.
 
 ## Scoring across games
 
 - Each game produces raw P&L per player. Dollar scales differ between games, so the official standings use **rank points per game**: 100 for first, 0 for last, linear in between, ties averaged. The host can weight games; default is equal.
 - **Within each game, rankings remove luck where we can:**
-  - Throw is ranked by duplicate comparison: your P&L against everyone who held the same seat on the same deal.
-  - Cartel groups all face the same demand path (same random numbers), so groups are comparable. If group sizes differ, profit is normalized by that group's collusive benchmark.
+  - Throw: each table rolls its own dice, and your score is your P&L. (Duplicate dice, scoring you against everyone who held the same seat on the same dice, is a host option for when tables can't talk to each other.)
+  - Turf has no luck in the map: everyone faces the same city, so results come only from where people choose to stand.
   - Peg ranks speculators and committees separately in each episode, so committee duty is neither a bonus nor a penalty.
 - The leaderboard shows rank points (official) and raw P&L per game.
 
-## Rule decisions to settle before coding
+## Original design notes (Spread Cartel and blackjack Throw have since been retired to `reserve/`)
 
 **Throw**
 
@@ -119,8 +114,9 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 | Piece | State |
 |---|---|
 | Platform: join with PIN, host dashboard with run-of-show, projector, groups that avoid repeat partners, rank-point standings, autosave + browser backup, bots | ✅ built and tested |
-| Spread Cartel | ✅ playable, 4 presets ([rules and host guide](games/spread-cartel.md)) |
-| Throw | ✅ playable, 5 presets ([rules and host guide](games/throw.md)) |
+| Throw (dice) | ✅ playable, 5 presets ([rules and host guide](games/throw.md)) |
+| Turf | ✅ playable, 4 presets ([rules and host guide](games/turf.md)) |
+| Spread Cartel, blackjack Throw | retired, kept in `reserve/` |
 | The Peg | ✅ playable, 3 presets ([rules and host guide](games/peg.md)) |
 | Whole night with 15 players (sockets and real browsers), restarts and network chaos | ✅ tested |
 | Dress rehearsal on the hosted URL with bots + a few members | before the session |

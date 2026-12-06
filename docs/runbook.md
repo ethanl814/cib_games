@@ -28,7 +28,7 @@ Everything the host needs on the night, in order. Game rules and debrief notes l
 Follow **Tonight's plan** at the top of the host page. It lists the nine rounds in order, ticks off what's been played, highlights the next step with a one-line note on what to say, and folds to one line while a round is live. For each step:
 
 1. **Set up** on the highlighted step.
-2. Look at the groups / tables / committees. Late arrivals: *+ Add N new players*. Someone leaving: `out` next to their name before you start.
+2. Look at the tables / committees (Turf has none: everyone plays on one map). Late arrivals: *+ Add N new players*. Someone leaving: `out` next to their name before you start.
 3. **Start round.** Nothing is timed yet: every laptop and the projector show a one-page **briefing**: what's going on (the story), what you do, how you make money with a worked example, what makes it tricky, this round's settings, and the player's own seat / group / committee. Players press *I've read it*; your page counts them (*9 of 12 players ready · waiting for …*) and shows the same briefing. Walk the room through it on the projector the first time each game comes up.
 4. **Begin play** when people are ready (you don't have to wait for everyone). The clock starts now, so reading time never eats into the round. *Cancel* backs out without scoring anything.
 5. During the round you can pause, skip ahead (the game's *Next … now* button), change the timer, end early (what's done counts) or abort (nothing counts).
@@ -39,12 +39,11 @@ Follow **Tonight's plan** at the top of the host page. It lists the nine rounds 
 
 | Step | Game · round | ~min | Counts? |
 |---|---|---|---|
-| 1 | Spread Cartel · Tutorial | 5 | practice |
-| 2 | Spread Cartel · Round 1 | 7 | ✓ |
-| 3 | Spread Cartel · Round 2 (leniency) | 8 | ✓ |
+| 1 | Throw · Tutorial | 9 | practice |
+| 2–4 | Throw · Blocks 1, 2, 3 (honest → throwing allowed → Form 4) | 3 × 10 | ✓ |
 | – | break (projector: join screen) | 10 | |
-| 4 | Throw · Tutorial | 7 | practice |
-| 5–7 | Throw · Blocks 1, 2, 3 (honest → throwing allowed → Form 4) | 3 × 8 | ✓ |
+| 5 | Turf · Tutorial | 5 | practice |
+| 6–7 | Turf · Round 1 (location), Round 2 (shifting city) | 2 × 8 | ✓ |
 | 8 | The Peg · Tutorial (1 episode) | 6 | practice |
 | 9 | The Peg · Main game (everyone sits on a committee once) | 25 | ✓ |
 | – | final reveal: read the top places from your host page | 5 | |
@@ -57,7 +56,7 @@ About two hours with debriefs and briefings (give the first briefing of each gam
 |---|---|
 | A player can't get in: "name is taken" | It's their name with a different PIN. Host → `⋯ → Reset PIN` and tell them the new one. |
 | A player's laptop died | Log in on any other laptop with the same name + PIN. They rejoin the round in progress. |
-| A player shows a red dot | They're offline. The game plays a safe default until they're back: Spread Cartel keeps their last quote; Throw plays their seat by the house rule (hit below 17); The Peg keeps their last attack size (committee members' teammates decide without them). |
+| A player shows a red dot | They're offline. The game plays a safe default until they're back: Throw plays their seat by the house rule (roll while under 14); Turf keeps their store where it was (if they never placed one, they win nothing that turn); The Peg keeps their last attack size (committee members' teammates decide without them). |
 | Someone joined twice under two names | Host → `⋯ → Remove` on the extra one (only between rounds). |
 | Round started with the wrong settings | *Abort* (nothing counts) and start again. |
 | A practice round got scored, or vice versa | *Rounds played* → tick or untick *scored*. |
