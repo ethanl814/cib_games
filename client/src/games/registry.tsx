@@ -4,6 +4,7 @@ import type { BriefingFn } from '../components/Briefing';
 import { cartelBriefing } from './cartel/Briefing';
 import { pegBriefing } from './peg/Briefing';
 import { throwBriefing } from './throw/Briefing';
+import { turfBriefing } from './turf/Briefing';
 import { RulesText as CartelRulesText } from './cartel/common';
 import { CartelHost } from './cartel/HostView';
 import { CartelPlayer } from './cartel/PlayerView';
@@ -16,6 +17,10 @@ import { RulesText as ThrowRulesText } from './throw/common';
 import { ThrowHost } from './throw/HostView';
 import { ThrowPlayer } from './throw/PlayerView';
 import { ThrowScreen } from './throw/ScreenView';
+import { RulesText as TurfRulesText } from './turf/common';
+import { TurfHost } from './turf/HostView';
+import { TurfPlayer } from './turf/PlayerView';
+import { TurfScreen } from './turf/ScreenView';
 
 export interface PlayerViewProps {
   g: any;
@@ -64,6 +69,14 @@ export const GAME_UI: Record<string, GameUI> = {
     Rules: ({ g }) => <ThrowRulesText rules={g.rules} />,
     briefing: throwBriefing,
     summary: 'Trade contracts on which seat wins the hand. You own one seat, see its hidden card, and decide when it hits, which means you could throw it.',
+  },
+  turf: {
+    Player: TurfPlayer,
+    Host: TurfHost,
+    Screen: TurfScreen,
+    Rules: ({ g }) => <TurfRulesText rules={g.rules} />,
+    briefing: turfBriefing,
+    summary: 'Everyone puts a store on the same city map at once, and every customer walks to the nearest store. The busiest neighbourhood only pays if not everyone goes there.',
   },
   peg: {
     Player: PegPlayer,

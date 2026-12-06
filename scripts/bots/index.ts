@@ -3,6 +3,7 @@ import type { Bot } from '../botlib.js';
 import { cartelBot } from './cartel.js';
 import { pegBot } from './peg.js';
 import { throwBot } from './throw.js';
+import { turfBot } from './turf.js';
 
 export interface GameBot {
   /** Strategy names this game understands (first is the default). */
@@ -15,5 +16,6 @@ export interface GameBot {
 export const GAME_BOTS: Record<string, GameBot> = {
   cartel: cartelBot,
   throw: throwBot,
+  turf: turfBot,
   peg: pegBot,
 };

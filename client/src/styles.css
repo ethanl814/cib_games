@@ -1642,3 +1642,215 @@ ul.plain li + li {
 .throw-ladder {
   margin-top: 4px;
 }
+
+/* ---------- turf */
+.turf-player > * + * {
+  margin-top: 10px;
+}
+.turf-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+.turf-head-stat {
+  text-align: right;
+}
+.turf-clock {
+  font-size: 1.5rem;
+}
+.turf-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.turf-layout > .panel + .panel,
+.turf-layout > .panel + .stack {
+  margin-top: 0;
+}
+.turf-map-panel {
+  padding: 10px;
+}
+.turf-map canvas {
+  display: block;
+  border-radius: 6px;
+}
+.turf-map.pickable canvas {
+  cursor: crosshair;
+}
+.turf-legend {
+  margin-top: 6px;
+}
+.turf-side h3 {
+  margin: 0 0 8px;
+}
+.turf-mine.attention {
+  border-color: #6b4a16;
+  box-shadow: 0 0 0 1px #6b4a16 inset;
+}
+.turf-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+.turf-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.turf-sizes button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.turf-sizes button.chosen,
+.turf-side button.done {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.turf-side button.primary.done {
+  background: #1f3a2f;
+  border-color: var(--accent);
+  color: var(--text);
+}
+.turf-preview {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.turf-preview > div + div {
+  margin-top: 3px;
+}
+.turf-table {
+  width: 100%;
+}
+.turf-table tr.me td {
+  background: #1d2a24;
+}
+.banner.turf-event {
+  border-color: #6b4a16;
+  background: #2a1f0a;
+  color: #ffd98a;
+  font-weight: 600;
+}
+.banner.turf-event.big {
+  font-size: 1.3rem;
+  margin: 10px 0 0;
+}
+.banner.turf-result {
+  border-color: #2f5a46;
+  background: #10201a;
+  color: #cfeede;
+}
+.turf-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(320px, 1fr);
+  gap: 22px;
+  margin-top: 14px;
+  align-items: start;
+}
+.turf-screen .turf-table td {
+  font-size: 1.15rem;
+  padding: 5px 6px;
+}
+.turf-how li {
+  margin: 8px 0;
+  font-size: 1.15rem;
+}
+@media (max-width: 900px) {
+  .turf-layout,
+  .turf-screen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.turf-map-panel button.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.turf-map-panel button.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---------- throw: dice */
+.throw-dice {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.throw-secret {
+  display: inline-flex;
+  gap: 3px;
+  padding-right: 5px;
+  margin-right: 2px;
+  border-right: 1px dashed #3a4048;
+}
+.die {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  gap: 1px;
+  background: #f3f1ea;
+  border: 1px solid #c9c4b5;
+  border-radius: 6px;
+  vertical-align: middle;
+  flex: none;
+}
+.die .pip {
+  border-radius: 50%;
+}
+.die .pip.on {
+  background: #1b1d22;
+}
+.die.secret {
+  background: #dce8fb;
+  border-color: #79a8f0;
+  box-shadow: 0 0 0 1px #79a8f0;
+}
+.die.bust {
+  box-shadow: 0 0 0 2px var(--bad);
+  border-color: var(--bad);
+}
+.die.dim {
+  opacity: 0.5;
+}
+.die.hidden {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c4d6f3;
+  font-weight: 700;
+  background: repeating-linear-gradient(45deg, #2a4b86, #2a4b86 4px, #3459a0 4px, #3459a0 8px);
+  border-color: #4c6fb0;
+}
+.die.sm {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.die.lg {
+  width: 40px;
+  height: 40px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.throw-seat-sum {
+  margin-top: 2px;
+}
