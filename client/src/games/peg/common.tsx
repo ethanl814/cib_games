@@ -11,7 +11,7 @@ export type PegReveal = NonNullable<PegPlayerView['reveal']>;
 export const pctText = (x: number | null | undefined, digits = 0) => (x === null || x === undefined ? '–' : `${(100 * x).toFixed(digits)}%`);
 export const thetaText = (x: number | null | undefined) => (x === null || x === undefined ? '?' : x.toFixed(2));
 export const statementText = (s: { halfWidth: number; lo: number; hi: number } | null) =>
-  !s ? 'No statement yet' : s.halfWidth === 0 ? `θ = ${s.lo.toFixed(2)} exactly` : `θ is between ${s.lo.toFixed(2)} and ${s.hi.toFixed(2)}`;
+  !s ? 'No statement yet' : s.halfWidth === 0 ? `Committee says: strength θ = ${s.lo.toFixed(2)} exactly` : `Committee says: strength θ is between ${s.lo.toFixed(2)} and ${s.hi.toFixed(2)}`;
 export const halfWidthLabel = (h: number) => (h === 0 ? 'Exact θ' : `±${h.toFixed(2)}`);
 
 export function phaseLabel(phase: string, role: 'committee' | 'speculator' | 'none' | 'screen'): string {

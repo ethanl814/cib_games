@@ -93,7 +93,7 @@ function Live({ g }: { g: PegScreenView }) {
           <h3>How it works</h3>
           <ul style={{ margin: 0, paddingLeft: 24 }}>
             <li>The peg breaks if total attack &gt; θ + reserves. Only the committee knows θ.</li>
-            <li>Speculators each hold a noisy private signal of θ.</li>
+            <li>Speculators each hold a noisy private estimate of the strength θ.</li>
             <li>
               Break: attackers earn {Math.round(g.rules.devaluation * 100)}% minus the rate. Hold: they pay the rate.
             </li>

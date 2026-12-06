@@ -121,13 +121,13 @@ function SpeculatorConsole({ g, act }: { g: PegPlayerView; act: (a: unknown) => 
     <div className="peg-layout">
       <div className="stack">
         <div className="panel peg-signal">
-          <div className="muted small">Your private signal of θ</div>
+          <div className="muted small">Your private estimate of the peg&apos;s strength θ</div>
           <div className="peg-signal-value num">{sp.signal.toFixed(2)}</div>
           <div>
             <span className={cx('pill', sp.sharp ? 'live' : undefined)}>{sp.sharp ? 'sharp' : 'noisy'} · noise ±{sp.sigma.toFixed(2)}</span>
           </div>
           <p className="small muted" style={{ marginBottom: 0 }}>
-            θ is the share of all speculators&apos; capacity needed to break the peg. Your signal is θ plus noise, so θ is very likely between <b>{lo.toFixed(2)}</b> and <b>{hi.toFixed(2)}</b>. Everyone has a different signal; the committee knows θ.
+            θ (the peg&apos;s strength) is the share of all speculators&apos; money it takes to break the peg. Your estimate is θ plus noise, so θ is very likely between <b>{lo.toFixed(2)}</b> and <b>{hi.toFixed(2)}</b>. Everyone has a different signal; the committee knows θ.
           </p>
         </div>
 
@@ -235,7 +235,7 @@ function CommitteeConsole({ g, act }: { g: PegPlayerView; act: (a: unknown) => P
             <div>
               <div className="muted small">Public statement (once per episode; the server publishes a true interval containing θ)</div>
               {ep.statement ? (
-                <div className="peg-statement issued">Already said: {statementText(ep.statement)}</div>
+                <div className="peg-statement issued">{statementText(ep.statement)} (one statement per episode)</div>
               ) : r.statementAllowed ? (
                 <div className="row" style={{ marginTop: 4 }}>
                   <button className={cx('small', draft.statement === null && 'active')} onClick={() => void act({ type: 'draft', statement: null })}>
