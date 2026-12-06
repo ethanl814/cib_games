@@ -44,14 +44,14 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
         </div>
         <div style={{ flex: 1 }} />
         <div className="throw-head-stat">
-          <div className="muted small">Settled P&amp;L</div>
+          <div className="muted small" title="Profit from the hands already finished">Profit so far</div>
           <div className={cx('num', pnlClass(finished ? g.cash : g.roundPnl))} style={{ fontWeight: 700 }}>
             {money(finished ? g.cash : g.roundPnl)}
           </div>
         </div>
         {!finished && g.phase !== 'settle' && (
           <div className="throw-head-stat">
-            <div className="muted small">This hand: cash</div>
+            <div className="muted small" title="Money you've paid for contracts (−) or received for selling them (+) this hand. Contracts pay $100 or $0 at the reveal; each seat shows what you'd make if it wins.">Cash paid / received this hand</div>
             <div className={cx('num', pnlClass(g.handCash))} style={{ fontWeight: 700 }}>
               {money(g.handCash, true)}
             </div>
@@ -229,6 +229,18 @@ function SeatColumn({
   const validPrice = Number.isInteger(price) && price >= 1 && price <= 99;
   const status = g.result ? (seat.busted ? 'bust' : winner ? 'winner' : `${seat.total}`) : seat.busted ? 'bust' : seat.active ? 'live' : 'done';
   const place = (side: 'buy' | 'sell', p: number, ioc = false) => act({ type: 'order', seat: seat.index, side, price: p, qty, ioc });
+  // your profit this hand if this seat wins outright: cash already paid or received, plus $100 per contract held, plus the owner bonus
+  const ifWins = g.handCash + 100 * seat.myPos + (seat.mine ? g.rules.ownerBonus : 0);
+  // best offer and best bid sit next to the middle line
+  const asks = seat.asks.slice(0, 3).reverse();
+  const bids = seat.bids.slice(0, 3);
+  const pad = (n: number, key: string) =>
+    Array.from({ length: Math.max(0, n) }, (_, k) => (
+      <div key={`${key}pad${k}`} className="empty">
+        <span />
+        <span />
+      </div>
+    ));
   return (
     <div className={cx('throw-seat', seat.mine && 'mine', winner && 'winner')} data-seat={seat.index}>
       <div className="throw-seat-head">
@@ -247,41 +259,49 @@ function SeatColumn({
       </div>
       <div className="throw-seat-cards">
         <SeatCards hidden={seat.hidden} hiddenCount={g.rules.hiddenCards} up={seat.up} drawn={seat.drawn} />
-        <div className="small muted">{seat.total !== null ? <b className="throw-total">{seat.total}</b> : <>showing {seat.showing}</>}</div>
+        <div className="small muted">{seat.total !== null ? <b className="throw-total">{seat.total}</b> : <>face-up shows {seat.showing}</>}</div>
       </div>
       <ProbBar value={seat.implied} win={winner} />
+      {!g.result && (
+        <div className={cx('throw-ifwin small', ifWins > 0 && 'pos', ifWins < 0 && 'neg')} title="Your profit this hand if this seat wins, given your trades so far">
+          If it wins, you {ifWins >= 0 ? 'make' : 'lose'} <b className="num">{money(Math.abs(ifWins))}</b>
+        </div>
+      )}
       <div className="throw-ladder num">
-        {Array.from({ length: 3 }, (_, k) => seat.asks[2 - k] ?? null).map((lv, k) =>
-          lv ? (
-            <div key={`a${k}`} className={cx('ask', lv.mine > 0 && 'mineq')} onClick={() => onPrice(lv.price)} title="Click to use this price">
-              <span>{lv.price}</span>
-              <span>{lv.qty}</span>
-            </div>
-          ) : (
-            <div key={`a${k}`} className="empty">
-              <span />
-              <span />
-            </div>
-          ),
-        )}
+        {/* labels sit right next to their prices; padding keeps every seat's middle line level */}
+        {pad(3 - Math.max(1, asks.length), 'a')}
+        <div className="side-label">
+          <span>Offers: you can buy at</span>
+          <span>qty</span>
+        </div>
+        {asks.length === 0 && <div className="none">no offers yet</div>}
+        {asks.map((lv, k) => (
+          <div key={`a${k}`} className={cx('ask', lv.mine > 0 && 'mineq')} onClick={() => onPrice(lv.price)} title="Click to use this price">
+            <span>{lv.price}</span>
+            <span>{lv.qty}</span>
+          </div>
+        ))}
         <div className="mid small">
           <span>
-            last {seat.last ?? '–'} · you <b className={cx(seat.myPos > 0 && 'pos', seat.myPos < 0 && 'neg')}>{signed(seat.myPos)}</b>
+            last trade {seat.last ?? '–'} · you hold <b className={cx(seat.myPos > 0 && 'pos', seat.myPos < 0 && 'neg')}>{signed(seat.myPos)}</b>
           </span>
         </div>
-        {Array.from({ length: 3 }, (_, k) => seat.bids[k] ?? null).map((lv, k) =>
-          lv ? (
-            <div key={`b${k}`} className={cx('bid', lv.mine > 0 && 'mineq')} onClick={() => onPrice(lv.price)} title="Click to use this price">
-              <span>{lv.price}</span>
-              <span>{lv.qty}</span>
-            </div>
-          ) : (
-            <div key={`b${k}`} className="empty">
-              <span />
-              <span />
-            </div>
-          ),
-        )}
+        <div className="side-label">
+          <span>Bids: you can sell at</span>
+          <span>qty</span>
+        </div>
+        {bids.length === 0 && <div className="none">no bids yet</div>}
+        {bids.map((lv, k) => (
+          <div key={`b${k}`} className={cx('bid', lv.mine > 0 && 'mineq')} onClick={() => onPrice(lv.price)} title="Click to use this price">
+            <span>{lv.price}</span>
+            <span>{lv.qty}</span>
+          </div>
+        ))}
+        {pad(3 - Math.max(1, bids.length), 'b')}
+      </div>
+      <div className="throw-entry-label small muted">
+        <span>Post your own: price</span>
+        <span>how many</span>
       </div>
       <div className="throw-entry">
         <input className="num" placeholder="price" value={entry.price} onChange={(e) => onPrice(e.target.value.replace(/\D/g, '').slice(0, 2))} aria-label={`${seatName(seat.index)} price`} />
@@ -297,10 +317,10 @@ function SeatColumn({
       </div>
       <div className="throw-entry">
         <button className="small" disabled={!g.canTrade || seat.bestAsk === null || seat.cap.buy === 0} onClick={() => seat.bestAsk !== null && place('buy', seat.bestAsk, true)} title="Buy now at the best offer">
-          Buy {seat.bestAsk ?? ''}
+          {seat.bestAsk !== null ? `Buy at ${seat.bestAsk}` : 'Buy'}
         </button>
         <button className="small" disabled={!g.canTrade || seat.bestBid === null || seat.cap.sell === 0} onClick={() => seat.bestBid !== null && place('sell', seat.bestBid, true)} title="Sell now at the best bid">
-          Sell {seat.bestBid ?? ''}
+          {seat.bestBid !== null ? `Sell at ${seat.bestBid}` : 'Sell'}
         </button>
       </div>
       {seat.myOrders.length > 0 && (

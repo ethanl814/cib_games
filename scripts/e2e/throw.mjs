@@ -62,7 +62,7 @@ export async function run(ctx) {
   await B.p.locator('.throw-tape').getByText(/you sold/).first().waitFor();
   // C lifts the best offer on another seat with the quick button
   const seat2 = [0, 1, 2, 3, 4].find((s) => s !== C.mySeat && s !== seat);
-  const buyBtn = col(C, seat2).getByRole('button', { name: /^Buy \d+$/ });
+  const buyBtn = col(C, seat2).getByRole('button', { name: /^Buy at \d+$/ });
   if (await buyBtn.isEnabled()) {
     await buyBtn.click();
     await C.p.locator('.throw-tape').getByText(/you bought/).first().waitFor();
@@ -71,7 +71,7 @@ export async function run(ctx) {
   await Promise.all(
     info.map(async (x, i) => {
       const s = (x.mySeat + 1 + (i % 4)) % 5;
-      const btn = col(x, s).getByRole('button', { name: i % 2 ? /^Sell \d+$/ : /^Buy \d+$/ });
+      const btn = col(x, s).getByRole('button', { name: i % 2 ? /^Sell at \d+$/ : /^Buy at \d+$/ });
       if (await btn.isEnabled()) await btn.click();
     }),
   );
@@ -160,7 +160,7 @@ export async function run(ctx) {
   await shot(owner.p, 'player-4-block2', false);
 
   step('the owner sells their own seat into the bid, then hits every round (a throw)');
-  const sellOwn = ownCol.getByRole('button', { name: /^Sell \d+$/ });
+  const sellOwn = ownCol.getByRole('button', { name: /^Sell at \d+$/ });
   if (await sellOwn.isEnabled()) await sellOwn.click();
   await owner.p.waitForTimeout(300);
   const ownPosText = await ownCol.locator('.throw-ladder .mid').innerText();
