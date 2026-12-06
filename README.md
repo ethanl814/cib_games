@@ -2,7 +2,7 @@
 
 Competitive quant trading and research games for CIB education sessions.
 
-Players compete individually on their own laptops. The host runs everything from a dashboard (settings, groups, start/pause/end), and a projector view shows the action and the standings. Each player keeps one identity (name + 4-digit PIN) across every game, so the night ends with one overall ranking.
+Players compete individually on their own laptops. The host runs everything from a dashboard (settings, groups, start/pause/end), and a projector view shows the action and each round's results. Each player keeps one identity (name + 4-digit PIN) across every game, so the night ends with one overall ranking, which stays private to the host until the final reveal.
 
 | Game | Status | Docs |
 |---|---|---|
@@ -36,14 +36,15 @@ The game runs on [Render](https://render.com)'s free tier. Players just open a w
 | Page | Who | What |
 |---|---|---|
 | `/` | players | join with name + PIN, then play |
-| `/host` | you | players, set up rounds (preset, settings, groups), start/pause/end, standings, backups |
-| `/screen` | projector | join screen → live game → reveal → standings. Choose what it shows from the host bar |
+| `/host` | you | players, set up rounds (preset, settings, groups), start/pause/end, the overall standings (private), backups |
+| `/screen` | projector | join screen → live game → that round's reveal. Choose *Game* or *Join screen* from the host bar. Never shows the overall standings |
 
-The host page opens with **Tonight's plan**: all nine rounds of the night in order (Spread Cartel → Throw → The Peg, practice round first in each), with what's done, what's live, what's next and a one-line note on what to say. For each step: **Set up** → glance at the groups/tables/committees (shuffled to avoid repeat partners; *Reshuffle* or move people by hand) → optionally tweak any setting → **Start round** → skip ahead with the game's *now ⏭* button if you're short of time → when it ends, the projector shows the reveal → *Standings* between games → next step. Any game and preset can also be started by hand from *Start a round*. Edit the plan in `client/src/runOfShow.ts`.
+The host page opens with **Tonight's plan**: all nine rounds of the night in order (Spread Cartel → Throw → The Peg, practice round first in each), with what's done, what's live, what's next and a one-line note on what to say. For each step: **Set up** → glance at the groups/tables/committees (shuffled to avoid repeat partners; *Reshuffle* or move people by hand) → optionally tweak any setting → **Start round** → skip ahead with the game's *now ⏭* button if you're short of time → when it ends, the projector shows that round's reveal → *Join screen* between games if you like → next step. Any game and preset can also be started by hand from *Start a round*. Edit the plan in `client/src/runOfShow.ts`.
 
 - A player who closes their laptop or loses Wi-Fi is put back automatically when they return; from another device they log in with the same name + PIN. Forgotten PIN: host → player's `⋯` → *Reset PIN*.
 - Practice rounds never count. You can flip any finished round between *scored* and *practice* later.
 - Standings: each game converts total P&L into rank points (100 for first, 0 for last, ties share); the overall total adds the games (equal weights by default, adjustable). *Download CSV* for the record.
+- **The overall ranking is private.** Only the host page receives it (the server never sends it to players or the projector). Players see their own rank and P&L in each round they played, under *Your rounds*. Do the final reveal yourself; don't project the host page.
 - After a rehearsal, *Backup & reset → Reset event* clears everything.
 
 ## Rehearse with bots
@@ -74,7 +75,7 @@ opens the client on http://localhost:5173 (host key `dev`) with the server on :3
 npm test
 ```
 
-runs unit tests (each game's rules and math, grouping, standings) and integration tests over real sockets: 15 to 40 players joining, name protection, hidden-information privacy, dropped connections, pause/resume and restart recovery in every game, a network-chaos run per game, and a whole night (all nine steps, all three games, two mid-round restarts) with the combined standings checked.
+runs unit tests (each game's rules and math, grouping, standings) and integration tests over real sockets: 15 to 40 players joining, name protection, hidden-information privacy, dropped connections, pause/resume and restart recovery in every game, a network-chaos run per game, and a whole night (all nine steps, all three games, two mid-round restarts) with the combined standings checked and kept private. `npm run test:slow` (~2 min) also plays every game on its own timers, with no host skipping.
 
 ```bash
 npm run build && npm run e2e

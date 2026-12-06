@@ -1,5 +1,5 @@
 // Spread Cartel in real browsers: join through the UI, tutorial round (quote, chat, keyboard,
-// reload mid-round), reveal, a scored Standard round, standings on the projector, then a server
+// reload mid-round), reveal, a scored Standard round, private standings, then a server
 // crash that comes back empty and a one-click restore from the host's browser backup.
 
 export async function run(ctx) {
@@ -55,7 +55,7 @@ export async function run(ctx) {
   await shot(players[0], 'player-3-reveal');
   await shot(screen, 'screen-3-reveal', false);
 
-  step('a scored Standard round, then standings on the projector');
+  step('a scored Standard round; standings stay private to the host');
   await cartelCard.getByRole('button', { name: 'Round 1: Standard' }).click();
   await host.getByRole('button', { name: /Start round/ }).click();
   await Promise.all(players.map((p) => quoteHeading(p).waitFor()));
@@ -66,11 +66,28 @@ export async function run(ctx) {
   }
   await shot(players[3], 'player-4-standard');
   await host.getByRole('button', { name: /End round/ }).click();
-  await host.getByRole('button', { name: 'Standings' }).click();
-  await screen.getByText('Standings').first().waitFor();
-  await screen.waitForTimeout(300);
-  await shot(screen, 'screen-4-standings', false);
   await host.getByText('Rounds played').waitFor();
+  await host.getByText('private: only on this page').waitFor();
+  if ((await host.getByRole('button', { name: 'Standings', exact: true }).count()) > 0) throw new Error('projector standings button should be gone');
+  // the projector offers only the game or the join screen
+  await host.getByRole('button', { name: 'Join screen' }).click();
+  await screen.getByText('Open this on your laptop').waitFor();
+  await host.getByRole('button', { name: 'Game', exact: true }).click();
+  await screen.getByText('Round results').waitFor();
+  // a player's lobby shows their own per-round results, never an overall ranking
+  const lobby = await ctx.newPage({ width: 1366, height: 820 }, 'late-player');
+  await lobby.goto(ctx.base);
+  await lobby.getByPlaceholder('e.g. Alex K').fill('Late Larry');
+  await lobby.getByPlaceholder('••••').fill('4242');
+  await lobby.getByRole('button', { name: 'Join' }).click();
+  await lobby.getByText('Your rounds').waitFor();
+  await lobby.getByText('overall ranking stays secret').waitFor();
+  for (const p of [lobby, screen, players[0]]) {
+    const text = await p.locator('body').innerText();
+    if (/Total pts|TOTAL PTS/i.test(text)) throw new Error('overall standings leaked to a non-host page');
+  }
+  await shot(lobby, 'player-5-lobby-private');
+  await shot(screen, 'screen-4-after-round', false);
   await shot(host, 'host-3-after');
 
   if (ctx.managed) {
@@ -80,10 +97,11 @@ export async function run(ctx) {
     await host.getByRole('button', { name: 'Restore backup' }).waitFor({ timeout: 20_000 });
     await shot(host, 'host-4-restore-banner');
     await host.getByRole('button', { name: 'Restore backup' }).click();
-    await host.getByText(`${N} online / ${N}`).waitFor({ timeout: 15_000 });
+    // N players plus the late joiner from the privacy check
+    await host.getByText(`${N + 1} online / ${N + 1}`).waitFor({ timeout: 15_000 });
     // players reconnect by themselves with their saved tokens, no clicks
     await Promise.all(players.map((p) => p.getByRole('button', { name: 'switch' }).waitFor({ timeout: 15_000 })));
-    await screen.getByText('Standings').first().waitFor({ timeout: 10_000 });
+    await screen.getByText('Round results').waitFor({ timeout: 10_000 });
     if ((await host.locator('text=Round 1: Standard').count()) < 1) throw new Error('restored rounds missing');
     ctx.endOutage();
     step('restore OK: all players back, standings intact');

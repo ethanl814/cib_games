@@ -40,10 +40,10 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 |---|---|
 | 0:00 | Doors. Everyone joins with name + PIN; the lobby is on the projector |
 | 0:10 | **Spread Cartel.** Explain (3 min), practice round with rivals' quotes visible (4), Round 1 (20 periods, ~7), regroup, Round 2 with leniency on (~7), debrief (2) |
-| 0:35 | Break; standings on screen |
+| 0:35 | Break |
 | 0:40 | **Throw.** Explain (5), 2 practice hands, 9 scored hands in 3 blocks, tables reshuffled between blocks |
 | 1:20 | **The Peg.** Explain (6), practice episode, one scored episode per committee rotation (15 players = 5 episodes of ~4 min) |
-| 1:55 | Final standings and debrief |
+| 1:55 | Final reveal (host reads the top places) and debrief |
 
 **Difficulty ramps inside each game** (host-controlled; these are the defaults):
 
@@ -112,7 +112,7 @@ Constraints: 10–15 players on laptops, one projector, the host running everyth
 - **Session:** about a week away (early December 2026). Build order: platform + Spread Cartel first (done), then Throw, then The Peg.
 - **Hosting:** Render free tier (see the README for setup). Free hosting wipes the disk on restart, so the host dashboard keeps a rolling backup of the event in the host's browser and offers a one-click restore.
 - **In-room talking:** allowed and encouraged in every game. Spread Cartel also has an in-game group chat for groups spread across the room.
-- **Final standings:** the three games count equally (weights are adjustable on the host dashboard if we change our minds).
+- **Final standings:** the three games count equally (weights are adjustable on the host dashboard if we change our minds). The overall ranking is private to the host until the final reveal; players see only their own result in each round.
 
 ## Status
 

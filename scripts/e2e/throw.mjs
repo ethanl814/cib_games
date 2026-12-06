@@ -187,11 +187,9 @@ export async function run(ctx) {
     if (await btn.count()) await btn.click();
     await host.waitForTimeout(150);
   }
-  await host.getByRole('button', { name: 'Standings' }).click();
-  await screen.getByText('Standings').first().waitFor();
   await host.getByText('Rounds played').waitFor();
   const scored = await host.locator('text=Throw: Block 2').count();
   if (!scored) throw new Error('Block 2 round missing from history');
-  await shot(screen, 'screen-4-standings', false);
+  await shot(screen, 'screen-4-after-round', false);
   await shot(host, 'host-3-after');
 }

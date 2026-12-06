@@ -1,7 +1,7 @@
 // The whole night through the host's run-of-show panel, in real browsers: 15 players join, the
 // host sets up every step with one click, starts it, fast-forwards it with the game's "now ⏭"
-// button, and shows standings between games. Checks the projector follows each round and that
-// the final standings combine all three games.
+// button, and shows the join screen between games. Checks the projector follows each round, that
+// the final standings combine all three games, and that they stay private to the host.
 
 const GAME_TITLES = { cartel: 'Spread Cartel', throw: 'Throw', peg: 'The Peg' };
 
@@ -28,11 +28,10 @@ export async function run(ctx) {
     if (!(await row.evaluate((el) => el.classList.contains('next')))) throw new Error(`step ${i + 1} (${title}) should be marked next`);
     step(`step ${i + 1}/${total}: ${title}`);
 
-    // between games: standings on the projector
+    // between games: the join screen on the projector (standings are host-only)
     if (lastGame && lastGame !== gameName) {
-      await host.getByRole('button', { name: 'Standings', exact: true }).click();
-      await screen.getByText('Standings').first().waitFor();
-      await shot(screen, `screen-standings-after-${lastGame.replace(/\W+/g, '-').toLowerCase()}`, false);
+      await host.getByRole('button', { name: 'Join screen' }).click();
+      await screen.getByText('Open this on your laptop').waitFor();
     }
 
     await row.getByRole('button', { name: 'Set up' }).click();
@@ -71,16 +70,21 @@ export async function run(ctx) {
     lastGame = gameName;
   }
 
-  step('final standings');
-  await host.getByRole('button', { name: 'Standings', exact: true }).click();
-  await screen.getByText('Standings').first().waitFor();
+  step('final standings: on the host page only');
   for (const name of Object.values(GAME_TITLES)) {
-    await screen.getByRole('columnheader', { name: new RegExp(name) }).first().waitFor();
     await host.getByRole('columnheader', { name: new RegExp(name) }).first().waitFor();
   }
+  await host.getByText('private: only on this page').waitFor();
+  for (const p of [screen, players[0], players[7]]) {
+    const text = await p.locator('body').innerText();
+    if (/Total pts/i.test(text)) throw new Error('overall standings leaked to a non-host page');
+  }
+  await players[3].getByText('Your rounds').waitFor();
+  const myRows = await players[3].locator('.my-rounds tbody tr').count();
+  if (myRows !== total) throw new Error(`player should see ${total} round results, saw ${myRows}`);
   const plan = await host.locator('.ros summary').innerText();
   if (!plan.includes(`${total}/${total} done`)) throw new Error(`run of show not complete: ${plan}`);
-  await shot(screen, 'screen-final-standings', false);
+  await shot(screen, 'screen-final', false);
   await shot(host, 'host-2-end-of-night');
   await shot(players[3], 'player-end-of-night');
 }

@@ -108,11 +108,32 @@ describe('a full night: every run-of-show step, all three games, 15 players', ()
     expect(host.view.rounds.filter((r: any) => r.status === 'finished')).toHaveLength(RUN_OF_SHOW.length);
     expect(host.view.rounds.filter((r: any) => r.practice)).toHaveLength(3);
 
-    // the projector switches to standings on request; players see the same standings
-    expect((await host.cmd('screen.mode', { mode: 'standings' })).ok).toBe(true);
-    await waitFor(() => screen.view?.mode === 'standings', 5000, 'projector standings');
+    // ---- the overall ranking is private to the host
+    // the projector has no standings mode, and neither players nor the projector ever receive standings
+    expect((await host.cmd('screen.mode', { mode: 'standings' })).ok).toBe(false);
+    expect((await host.cmd('screen.mode', { mode: 'lobby' })).ok).toBe(true);
+    await waitFor(() => screen.view?.mode === 'lobby', 5000, 'projector join screen');
     await sleep(300);
-    expect(JSON.stringify(bots[0].view!.standings)).toBe(JSON.stringify(host.view.standings));
+    const totals = st.rows.map((r: any) => r.total.toFixed(1));
+    expect('standings' in screen.view).toBe(false);
+    for (const b of bots) {
+      expect('standings' in b.view!).toBe(false);
+      const json = JSON.stringify(b.view);
+      expect(json).not.toContain('rankPoints');
+      expect(json).not.toContain('"total"');
+      // each player sees only their own result in each of the nine rounds, ranked within that round
+      const mine = b.view!.myRounds;
+      expect(mine).toHaveLength(RUN_OF_SHOW.length);
+      for (const r of mine) {
+        const round = host.view.rounds.find((x: any) => x.id === r.roundId);
+        const scores = Object.values(round.results as Record<string, { score: number }>).map((x) => x.score);
+        const myScore = round.results[b.playerId!].score;
+        expect(r.rank).toBe(1 + scores.filter((x) => x > myScore + 1e-9).length);
+        expect(r.of).toBe(15);
+        expect(r.pnl).toBe(round.results[b.playerId!].pnl);
+      }
+    }
+    void totals;
 
     // no bot ever crashed on a view from any game
     const crashes = bots.flatMap((b) => b.actionErrors.filter((e) => e.startsWith('bot crashed')));

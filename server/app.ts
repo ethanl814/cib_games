@@ -97,8 +97,9 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     lastFlushAt = Date.now();
     if (!force && hub.rev === lastBroadcastRev) return;
     lastBroadcastRev = hub.rev;
-    const standings = hub.standings();
+    let standings: ReturnType<typeof hub.standings> | undefined; // computed once, only if a host is connected
     for (const [sid, sock] of sockets) {
+      if (!standings && hub.isHost(sid)) standings = hub.standings();
       const view = hub.viewFor(sid, standings);
       if (!view) continue;
       const { serverNow, ...rest } = view;

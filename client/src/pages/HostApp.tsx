@@ -136,9 +136,9 @@ export function HostApp() {
         </a>
         <span className="row" style={{ gap: 4 }}>
           <span className="muted small">Projector shows:</span>
-          {(['auto', 'lobby', 'standings'] as const).map((m) => (
-            <button key={m} className={cx('small', v.screenMode === m && 'active')} onClick={() => cmd('screen.mode', { mode: m })}>
-              {m === 'auto' ? 'Game' : m === 'lobby' ? 'Join screen' : 'Standings'}
+          {(['auto', 'lobby'] as const).map((m) => (
+            <button key={m} className={cx('small', v.screenMode === m && 'active')} onClick={() => cmd('screen.mode', { mode: m })} title={m === 'auto' ? 'The current round, or the last round’s results' : 'The join address and who’s connected'}>
+              {m === 'auto' ? 'Game' : 'Join screen'}
             </button>
           ))}
         </span>
@@ -195,12 +195,16 @@ export function HostApp() {
             )}
             <div className="panel">
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <h2 style={{ margin: 0 }}>Standings</h2>
+                <h2 style={{ margin: 0 }}>
+                  Standings <span className="pill">private: only on this page</span>
+                </h2>
                 <button className="small" onClick={() => downloadText('cib-standings.csv', standingsCsv(v.standings), 'text/csv')}>
                   Download CSV
                 </button>
               </div>
-              <p className="muted small">Each game converts total P&amp;L to rank points (100 first, 0 last); totals add the games up. Raw P&amp;L in brackets.</p>
+              <p className="muted small">
+                Each game converts total P&amp;L to rank points (100 first, 0 last); totals add the games up. Raw P&amp;L in brackets. Players and the projector never receive this table: players only see their own result in each round. Don&apos;t share this screen until the reveal.
+              </p>
               <StandingsTable standings={v.standings} />
               {v.standings.games.length > 0 && (
                 <div className="row small" style={{ marginTop: 8 }}>

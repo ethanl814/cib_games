@@ -86,8 +86,25 @@ export interface StandingsView {
   rows: StandingsRow[];
 }
 
-export type ScreenMode = 'auto' | 'lobby' | 'standings';
+/** What the projector shows. Overall standings are never sent to the projector (host only). */
+export type ScreenMode = 'auto' | 'lobby';
 
+/** One finished round, from one player's point of view (their own result only). */
+export interface MyRoundResult {
+  roundId: string;
+  gameName: string;
+  label: string;
+  practice: boolean;
+  pnl: number;
+  /** Rank by score within that round (ties share the best rank), out of `of` players. */
+  rank: number;
+  of: number;
+}
+
+/**
+ * A player's view. Deliberately has NO overall standings: players see their own result in each
+ * round, and the host keeps the overall ranking private for the final reveal.
+ */
 export interface PlayerPayload {
   kind: 'player';
   serverNow: number;
@@ -95,7 +112,7 @@ export interface PlayerPayload {
   round: RoundSummary | null;
   inRound: boolean;
   game: unknown;
-  standings: StandingsView;
+  myRounds: MyRoundResult[];
 }
 
 export interface HostPlayerInfo {
@@ -143,7 +160,6 @@ export interface ScreenPayload {
   mode: ScreenMode;
   round: RoundSummary | null;
   game: unknown;
-  standings: StandingsView;
   players: { name: string; connected: boolean }[];
 }
 

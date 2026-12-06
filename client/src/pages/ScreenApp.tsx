@@ -1,10 +1,10 @@
 import type { ScreenPayload } from '../../../shared/types';
-import { ConnectionBanner, StandingsTable } from '../components/common';
+import { ConnectionBanner } from '../components/common';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
 import { cx } from '../util';
 
-/** The projector view. Shows only public information. */
+/** The projector view. Shows only public information: never the overall standings (host only). */
 export function ScreenApp() {
   const conn = useConnection<ScreenPayload>(() => ({ role: 'screen' }));
   const v = conn.view;
@@ -12,26 +12,12 @@ export function ScreenApp() {
 
   const ui = v.round ? GAME_UI[v.round.gameId] : undefined;
   const showRound = v.mode === 'auto' && v.round && v.round.status !== 'aborted' && v.game && ui;
-  const showStandings = v.mode === 'standings' || (v.mode === 'auto' && !showRound && v.standings.games.length > 0);
 
   return (
     <div className="screen">
       <ConnectionBanner status={conn.status} />
       {showRound ? (
         <ui.Screen g={v.game} label={v.round!.label} practice={v.round!.practice} />
-      ) : showStandings ? (
-        <>
-          <div className="row">
-            <div className="title">
-              CIB <span>Games</span> · Standings
-            </div>
-            <div style={{ flex: 1 }} />
-            <div className="muted">Join: {window.location.host}</div>
-          </div>
-          <div className="screen-fill panel">
-            <StandingsTable standings={v.standings} limit={20} />
-          </div>
-        </>
       ) : (
         <Lobby v={v} />
       )}

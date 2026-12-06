@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerPayload } from '../../../shared/types';
-import { ConnDot, ConnectionBanner, StandingsTable } from '../components/common';
+import { ConnDot, ConnectionBanner } from '../components/common';
 import { GAME_UI } from '../games/registry';
 import { useConnection } from '../net';
+import { cx, money, pnlClass } from '../util';
 
 const TOKEN_KEY = 'cib_token';
 const NAME_KEY = 'cib_name';
@@ -67,7 +68,14 @@ export function PlayerApp() {
             }}
           />
         ) : v.inRound && v.game && ui && v.round ? (
-          <ui.Player g={v.game} emit={conn.emit} roundId={v.round.id} label={v.round.label} practice={v.round.practice} />
+          <>
+            <ui.Player g={v.game} emit={conn.emit} roundId={v.round.id} label={v.round.label} practice={v.round.practice} />
+            {v.round.status === 'finished' && (
+              <div style={{ marginTop: 14 }}>
+                <MyRounds v={v} />
+              </div>
+            )}
+          </>
         ) : (
           <Lobby v={v} />
         )}
@@ -114,7 +122,6 @@ function JoinForm({ onJoin, notice }: { onJoin: (name: string, pin: string) => P
 
 function Lobby({ v }: { v: PlayerPayload }) {
   const live = v.round && (v.round.status === 'running' || v.round.status === 'paused');
-  const myRow = v.standings.rows.find((r) => r.playerId === v.me?.id);
   return (
     <div className="stack" style={{ maxWidth: 900, margin: '0 auto' }}>
       <div className="panel">
@@ -128,16 +135,48 @@ function Lobby({ v }: { v: PlayerPayload }) {
         ) : (
           <p className="muted">Waiting for the host to start the next round. Keep this tab open; it updates by itself.</p>
         )}
-        {myRow && v.standings.games.length > 0 && (
-          <p>
-            Overall: <b>#{myRow.rank}</b> of {v.standings.rows.length} with <b className="num">{myRow.total.toFixed(1)}</b> points.
-          </p>
-        )}
       </div>
-      <div className="panel">
-        <h2>Standings</h2>
-        <StandingsTable standings={v.standings} meId={v.me?.id} />
-      </div>
+      <MyRounds v={v} />
+    </div>
+  );
+}
+
+function MyRounds({ v }: { v: PlayerPayload }) {
+  return (
+    <div className="panel my-rounds">
+      <h2>Your rounds</h2>
+      {v.myRounds.length === 0 ? (
+        <p className="muted">Your result in each round shows up here when it ends.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th className="r">Your rank</th>
+              <th className="r">Your P&amp;L</th>
+            </tr>
+          </thead>
+          <tbody>
+            {v.myRounds
+              .slice()
+              .reverse()
+              .map((r) => (
+                <tr key={r.roundId}>
+                  <td>
+                    {r.gameName}: {r.label} {r.practice && <span className="pill practice">practice</span>}
+                  </td>
+                  <td className="r num">
+                    {r.rank} / {r.of}
+                  </td>
+                  <td className={cx('r num', pnlClass(r.pnl))}>{money(r.pnl)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      )}
+      <p className="muted small" style={{ marginBottom: 0 }}>
+        The overall ranking stays secret until the host reveals it at the end of the night.
+      </p>
     </div>
   );
 }

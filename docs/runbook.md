@@ -30,19 +30,21 @@ Follow **Tonight's plan** at the top of the host page. It lists the nine rounds 
 3. **Start round.** The projector switches to the game by itself.
 4. During the round you can pause, skip ahead (the game's *now ⏭* button), change the timer, end early (what's done counts) or abort (nothing counts).
 5. When it ends, the projector shows the reveal: this is the moment to debrief.
-6. Between games: projector → *Standings*.
+6. Between games: projector → *Join screen* (or leave the last reveal up).
+
+**The overall standings are private.** They're only on your host page; players and the projector never receive them. Players see only their own rank and P&L for each round. Don't put the host page on the projector.
 
 | Step | Game · round | ~min | Counts? |
 |---|---|---|---|
 | 1 | Spread Cartel · Tutorial | 5 | practice |
 | 2 | Spread Cartel · Round 1 | 7 | ✓ |
 | 3 | Spread Cartel · Round 2 (leniency) | 8 | ✓ |
-| – | break, standings on the projector | 10 | |
+| – | break (projector: join screen) | 10 | |
 | 4 | Throw · Tutorial | 7 | practice |
 | 5–7 | Throw · Blocks 1, 2, 3 (honest → throwing allowed → Form 4) | 3 × 8 | ✓ |
 | 8 | The Peg · Tutorial (1 episode) | 6 | practice |
 | 9 | The Peg · Main game (everyone sits on a committee once) | 25 | ✓ |
-| – | final standings | 5 | |
+| – | final reveal: read the top places from your host page | 5 | |
 
 About two hours with debriefs. Short on time? Use the *now ⏭* button, drop Throw Block 3, or end The Peg early (completed episodes count, but players whose committee hasn't served yet miss their committee points). Rules, numbers and debrief notes per game are in `docs/games/`.
 

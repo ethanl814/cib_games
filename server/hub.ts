@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type {
   Ack,
+  MyRoundResult,
   DraftRound,
   HelloRequest,
   HostPayload,
@@ -128,6 +129,8 @@ export class Hub {
   restore(snap: HubSnapshot, reason: string): void {
     if (!snap || snap.version !== SNAPSHOT_VERSION || !Array.isArray(snap.players)) throw new Error('Not a valid cib_games backup.');
     this.data = { ...emptySnapshot(this.now()), ...snap };
+    // older backups may carry a projector mode that no longer exists (e.g. 'standings')
+    if (!['auto', 'lobby'].includes(this.data.screenMode)) this.data.screenMode = 'auto';
     const cur = this.currentRound();
     if (cur && cur.status === 'running') {
       const mod = GAMES[cur.gameId];
@@ -169,6 +172,10 @@ export class Hub {
   liveRound(): RoundRec | undefined {
     const r = this.currentRound();
     return r && (r.status === 'running' || r.status === 'paused') ? r : undefined;
+  }
+
+  isHost(sid: string): boolean {
+    return this.sessions.get(sid)?.role === 'host';
   }
 
   isConnected(pid: PlayerId): boolean {
@@ -517,7 +524,7 @@ export class Hub {
         return { ok: true };
       }
       case 'screen.mode': {
-        if (!['auto', 'lobby', 'standings'].includes(a.mode)) return { ok: false, error: 'Bad mode.' };
+        if (!['auto', 'lobby'].includes(a.mode)) return { ok: false, error: 'Bad mode.' };
         this.data.screenMode = a.mode;
         return { ok: true };
       }
@@ -593,7 +600,28 @@ export class Hub {
     return { ...this.summary(r), presetId: r.presetId, results: r.results, lineup: r.lineup };
   }
 
-  viewFor(sid: string, standings: StandingsView = this.standings()): ViewPayload | null {
+  /** This player's own result in each finished round they played: rank within the round, never overall. */
+  myRounds(pid: PlayerId): MyRoundResult[] {
+    const out: MyRoundResult[] = [];
+    for (const r of this.data.rounds) {
+      if (r.status !== 'finished' || !r.results || !r.results[pid]) continue;
+      const scores = Object.values(r.results).map((x) => x.score);
+      const mine = r.results[pid].score;
+      out.push({
+        roundId: r.id,
+        gameName: GAMES[r.gameId]?.meta.name ?? r.gameId,
+        label: r.label,
+        practice: r.practice,
+        pnl: r.results[pid].pnl,
+        rank: 1 + scores.filter((x) => x > mine + 1e-9).length,
+        of: scores.length,
+      });
+    }
+    return out;
+  }
+
+  /** `standings` is only used for the host's view; players and the projector never receive it. */
+  viewFor(sid: string, standings?: StandingsView): ViewPayload | null {
     const s = this.sessions.get(sid);
     if (!s?.role) return null;
     const now = this.now();
@@ -610,7 +638,7 @@ export class Hub {
         round: r ? this.summary(r) : null,
         inRound,
         game: inRound && r && mod && r.status !== 'aborted' ? mod.playerView(r.state, p!.id, now) : null,
-        standings,
+        myRounds: p ? this.myRounds(p.id) : [],
       };
       return payload;
     }
@@ -621,7 +649,6 @@ export class Hub {
         mode: this.data.screenMode,
         round: r ? this.summary(r) : null,
         game: r && mod && r.status !== 'aborted' ? mod.screenView(r.state, now) : null,
-        standings,
         players: this.activePlayers().map((p) => ({ name: p.name, connected: this.isConnected(p.id) })),
       };
       return payload;
@@ -643,7 +670,7 @@ export class Hub {
       current: r ? this.hostRound(r) : null,
       rounds: this.data.rounds.map((x) => this.hostRound(x)),
       game: r && mod ? mod.hostView(r.state, now) : null,
-      standings,
+      standings: standings ?? this.standings(),
       screenMode: this.data.screenMode,
       notice: this.notice,
     };
