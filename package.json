@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "bots": "tsx scripts/bots.ts",
-    "e2e": "node scripts/e2e/run.mjs"
+    "e2e": "node scripts/e2e/run.mjs",
+    "test:slow": "vitest run --config vitest.slow.config.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

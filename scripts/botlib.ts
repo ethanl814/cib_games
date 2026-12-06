@@ -41,8 +41,13 @@ export class Bot {
   }
 
   async connect(): Promise<void> {
-    const socket = io(this.opts.url, { transports: ['websocket'], reconnection: true, forceNew: true });
+    // same reconnect pacing as the browser client (client/src/net.ts)
+    const socket = io(this.opts.url, { transports: ['websocket'], reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000, forceNew: true });
     this.socket = socket;
+    // a view from before a disconnect is stale: drop it so "back online" means a fresh view arrived
+    socket.on('disconnect', () => {
+      this.view = null;
+    });
     socket.on('view', (v: PlayerPayload) => {
       this.view = v;
       this.viewsReceived++;
