@@ -6,7 +6,7 @@ type Cmd = (c: string, args?: unknown) => Promise<{ ok: boolean }>;
 
 /** The night as a checklist: done / live / next, with one-click set-up for any step. */
 export function RunOfShow({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
-  const live = v.current && (v.current.status === 'running' || v.current.status === 'paused') ? v.current : null;
+  const live = v.current && (v.current.status === 'briefing' || v.current.status === 'running' || v.current.status === 'paused') ? v.current : null;
   const steps = RUN_OF_SHOW.map((step) => {
     const game = v.games.find((g) => g.id === step.gameId);
     const available = !!game?.available && !!game.presets.find((p) => p.id === step.presetId);

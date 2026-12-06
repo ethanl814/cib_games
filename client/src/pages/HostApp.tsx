@@ -530,7 +530,7 @@ function History({ v, cmd }: { v: HostPayload; cmd: Cmd }) {
                       </label>
                     </td>
                     <td>
-                      {r.status !== 'running' && r.status !== 'paused' && (
+                      {r.status !== 'running' && r.status !== 'paused' && r.status !== 'briefing' && (
                         <button
                           className="small"
                           onClick={() => {
