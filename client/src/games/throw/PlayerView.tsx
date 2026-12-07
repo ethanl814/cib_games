@@ -97,6 +97,16 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
         </div>
       )}
 
+      {g.phase === 'trade' && !finished && me.active && g.drawRound < g.maxDraws && (
+        <div className="throw-decide">
+          <span className="muted">
+            Next for your seat: choose <b>Roll</b> or <b>Stop</b> when this trading window ends (in{' '}
+            <Countdown endsAt={g.phaseEndsAt} pausedMs={g.pausedRemainingMs} />
+            ). The buttons appear here for {g.rules.decideSeconds} s.
+          </span>
+        </div>
+      )}
+
       {g.result && <Reveal g={g} />}
 
       <div ref={seatsRef} className="throw-seats" style={{ gridTemplateColumns: `repeat(${g.seats.length}, minmax(0, 1fr))`, ['--seat-count' as string]: g.seats.length }}>
