@@ -160,7 +160,9 @@ describe('Turf turns', () => {
     expect(st.status).toBe('finished');
     const res = E.results(st);
     expect(res.p0.pnl).toBeCloseTo(t1.profit.p0 + t2.profit.p0, 1);
-    expect(E.playerView(st, 'p0')!.final!.leaderboard).toHaveLength(3);
+    expect(E.playerView(st, 'p0')!.final).toEqual({ rank: expect.any(Number), of: 3, total: res.p0.pnl });
+    expect('leaderboard' in E.screenView(st)).toBe(false);
+    expect(E.hostView(st).leaderboard).toHaveLength(3); // the host still sees everyone
   });
 
   it('applies and announces each turn’s city event', () => {

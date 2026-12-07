@@ -131,8 +131,15 @@ describe('Throw with 15 players', () => {
     const pts = st.rows.map((r: any) => r.perGame.throw?.rankPoints).filter((x: any) => x !== undefined && x !== null);
     expect(pts).toHaveLength(15);
     expect(pts.reduce((a: number, b: number) => a + b, 0) / pts.length).toBeCloseTo(50, 6);
-    await waitFor(() => !!screen.view?.game?.leaderboard, 3000, 'screen leaderboard');
-    expect(screen.view.game.leaderboard).toHaveLength(15);
+    // the ranking stays with the host: the projector gets none, each player only their own result
+    await waitFor(() => screen.view?.game?.status === 'finished', 3000, 'screen sees the end');
+    expect('leaderboard' in screen.view.game).toBe(false);
+    await waitFor(() => bots.every((b) => (b.view?.game as any)?.final), 3000, 'every player sees their result');
+    for (const b of bots) {
+      const f = (b.view!.game as any).final;
+      expect(Object.keys(f).sort()).toEqual(['of', 'pnl', 'rank', 'score']);
+      expect(f.of).toBe(15);
+    }
   });
 
   it('runs on the natural clock with short timers', async () => {

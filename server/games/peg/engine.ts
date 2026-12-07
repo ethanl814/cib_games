@@ -836,8 +836,16 @@ export function playerView(state: PegState, pid: PlayerId) {
     myEpisodes,
     totals: { spec: money.spec, committee: money.committee, points: pts[pid].total, committeePoints: pts[pid].committee },
     episodesSummary: episodesSummary(state),
-    final: finished ? leaderboard(state) : null,
+    // only your own line: the full ranking is the host's (see hostView)
+    final: finished ? myFinal(state, pid) : null,
   };
+}
+
+function myFinal(state: PegState, pid: PlayerId) {
+  const board = leaderboard(state);
+  const me = board.find((r) => r.id === pid);
+  if (!me) return null;
+  return { ...me, rank: 1 + board.filter((r) => r.points > me.points + 1e-9).length, of: board.length };
 }
 
 /** The rate in force for speculators: this round's locked rate, or last round's while the committee decides. */
@@ -883,7 +891,6 @@ export function screenView(state: PegState) {
     currentRate: ep && !finished ? currentRate(state, ep) : null,
     reveal: lastRevealed(state),
     episodesSummary: episodesSummary(state),
-    final: finished ? leaderboard(state) : null,
   };
 }
 

@@ -191,25 +191,10 @@ export function ThrowPlayer({ g, emit, roundId, label, practice }: { g: ThrowPla
                 · score (vs. players with the same cards) <b className={cx('num', pnlClass(g.final.score))}>{money(g.final.score)}</b>
               </>
             )}
+            {' '}
+            · you finished <b>#{g.final.rank}</b> of {g.final.of} in this round.
           </p>
-          <table style={{ maxWidth: 520 }}>
-            <thead>
-              <tr>
-                <th>Table {g.table.label}</th>
-                <th className="r">P&amp;L</th>
-                {g.rules.dealMode === 'duplicate' && <th className="r">Score</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {g.final.table.map((r) => (
-                <tr key={r.id} className={r.id === g.me ? 'me' : undefined}>
-                  <td>{r.name}</td>
-                  <td className={cx('r num', pnlClass(r.pnl))}>{money(r.pnl)}</td>
-                  {g.rules.dealMode === 'duplicate' && <td className={cx('r num', pnlClass(r.score))}>{money(r.score)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <p className="muted small">Only you see this. The overall ranking stays with the host until the final reveal.</p>
         </div>
       )}
     </div>

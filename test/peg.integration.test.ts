@@ -189,8 +189,16 @@ describe('The Peg over sockets with 15 players', () => {
     expect(st.games.map((x: any) => x.gameId)).toContain('peg');
     const pts = st.rows.map((r: any) => r.perGame.peg?.rankPoints);
     expect(pts.every((p: any) => typeof p === 'number')).toBe(true);
-    await waitFor(() => !!screen.view?.game?.final, 2000, 'screen shows final points');
-    expect(screen.view.game.final).toHaveLength(15);
+    // the ranking stays with the host: the projector gets none, each player only their own line
+    await waitFor(() => screen.view?.game?.status === 'finished', 2000, 'screen sees the end');
+    expect('final' in screen.view.game).toBe(false);
+    await waitFor(() => bots.every((b) => (b.view?.game as any)?.final), 3000, 'every player sees their result');
+    for (const b of bots) {
+      const f = (b.view!.game as any).final;
+      expect(f.id).toBe(b.playerId);
+      expect(f.of).toBe(15);
+      expect(f.rank).toBe(1 + Object.values(results as Record<string, { score: number }>).filter((r) => r.score > results[b.playerId!].score + 1e-9).length);
+    }
     // Expected rejections: phase moved on (locked/closed/paused) or requests cut off by the deliberate restart.
     for (const b of bots) expect(b.actionErrors.filter((e) => !/locked|closed|paused|already|timeout|not connected/i.test(e))).toEqual([]);
   });

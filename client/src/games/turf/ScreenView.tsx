@@ -51,23 +51,10 @@ export function TurfScreen({ g, label, practice }: { g: TurfScreenView; label: s
           </div>
         </div>
         <div className="stack">
-          {finished && g.leaderboard ? (
+          {finished ? (
             <div className="panel">
-              <h2>Round results</h2>
-              <table className="turf-table">
-                <tbody>
-                  {g.leaderboard.slice(0, 12).map((r) => (
-                    <tr key={r.id}>
-                      <td className="num">{r.rank}</td>
-                      <td>
-                        <span className="turf-swatch" style={{ background: colorOf(g.players.findIndex((p) => p.id === r.id)) }} />
-                        {r.name}
-                      </td>
-                      <td className={cx('r num', pnlClass(r.total))}>{money(r.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <h2>Round over</h2>
+              <p>Your result for this round is on your laptop. The overall ranking stays with the host until the final reveal.</p>
             </div>
           ) : last ? (
             <div className="panel">

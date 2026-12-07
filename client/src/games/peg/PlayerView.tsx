@@ -386,40 +386,18 @@ function MyEpisodes({ g }: { g: PegPlayerView }) {
 }
 
 function Final({ g }: { g: PegPlayerView }) {
-  const rows = g.final ?? [];
-  const meIdx = rows.findIndex((r) => r.id === g.me);
-  const rankOf = (p: number) => 1 + rows.filter((x) => x.points > p + 1e-9).length;
+  const me = g.final;
   return (
     <div className="peg-layout">
       <div className="panel">
-        <h2>Final points</h2>
-        {meIdx >= 0 && (
+        <h2>Round over</h2>
+        {me && (
           <p>
-            You finished <b>#{rankOf(rows[meIdx].points)}</b> of {rows.length} with <b className="num">{pts(rows[meIdx].points)}</b> points.
+            You finished <b>#{me.rank}</b> of {me.of} with <b className="num">{pts(me.points)}</b> points (speculating <span className={cx('num', pnlClass(me.spec))}>{money(me.spec)}</span>, committee{' '}
+            <span className={cx('num', pnlClass(me.committee))}>{money(me.committee)}</span>).
           </p>
         )}
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Player</th>
-              <th className="r">Points</th>
-              <th className="r">Speculating</th>
-              <th className="r">Committee</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className={r.id === g.me ? 'me' : undefined}>
-                <td className="num">{rankOf(r.points)}</td>
-                <td>{r.name}</td>
-                <td className="r num">{pts(r.points)}</td>
-                <td className={cx('r num', pnlClass(r.spec))}>{money(r.spec)}</td>
-                <td className={cx('r num', pnlClass(r.committee))}>{money(r.committee)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p className="muted small">Only you see this. The overall ranking stays with the host until the final reveal.</p>
       </div>
       <div className="stack">
         <div className="panel">

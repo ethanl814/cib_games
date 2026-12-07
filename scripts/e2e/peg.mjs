@@ -107,7 +107,7 @@ export async function run(ctx) {
   await shot(screen, 'screen-2-reveal', false);
   await shot(specs[0], 'speculator-2-reveal');
 
-  step('episode 2 with a new committee, then final points');
+  step('episode 2 with a new committee, then the end of the round (results private to each player)');
   await host.getByRole('button', { name: /Next phase now/ }).click(); // reveal -> episode 2
   await Promise.all(players.map((p) => p.getByText('Episode 2/2').waitFor()));
   const committee2 = [];
@@ -116,12 +116,15 @@ export async function run(ctx) {
   await shot(committee2[0], 'committee-2-console');
   await shot(host, 'host-2-live');
   for (let i = 0; i < 12; i++) {
-    if ((await screen.getByText('Final points').count()) > 0) break;
+    if ((await screen.getByText('Round over').count()) > 0) break;
     await host.getByRole('button', { name: /Next phase now/ }).click();
     await host.waitForTimeout(350);
   }
-  await screen.getByText('Final points').first().waitFor();
-  await players[0].getByText('Final points').waitFor();
+  await screen.getByText('Round over').first().waitFor();
+  await players[0].getByText('Round over').first().waitFor();
+  await players[0].getByText(/You finished #\d+ of \d+/).waitFor();
+  // nobody else's result on a player's page or the projector
+  for (const p of [screen, players[0]]) if ((await p.locator('table', { hasText: 'Speculating' }).count()) > 0) throw new Error('a full results table is visible to players');
   await host.waitForTimeout(400);
   await shot(screen, 'screen-3-final', false);
   await shot(players[0], 'player-3-final');

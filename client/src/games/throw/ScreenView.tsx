@@ -36,32 +36,11 @@ export function ThrowScreen({ g, label, practice }: { g: ThrowScreenView; label:
         )}
       </div>
 
-      {finished && g.leaderboard ? (
+      {finished ? (
         <div className="screen-fill" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
-          <div className="panel" style={{ overflow: 'hidden' }}>
-            <h3>{dup ? 'Round results (score = P&L vs. players with the same cards)' : 'Round results'}</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Player</th>
-                  <th className="r">P&amp;L</th>
-                  {dup && <th className="r">Score</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {g.leaderboard.slice(0, 16).map((r, i) => (
-                  <tr key={r.id}>
-                    <td className="num muted">{i + 1}</td>
-                    <td>
-                      {r.name} <span className="muted small">(Table {r.table})</span>
-                    </td>
-                    <td className={cx('r num', pnlClass(r.pnl))}>{money(r.pnl)}</td>
-                    {dup && <td className={cx('r num', pnlClass(r.score))}>{money(r.score)}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="panel">
+            <h2>Round over</h2>
+            <p>Your result for this round is on your laptop. The overall ranking stays with the host until the final reveal.</p>
           </div>
           <div className="stack">
             {g.tables.map((t) => (t.result ? <ScreenReveal key={t.label} t={t} /> : null))}

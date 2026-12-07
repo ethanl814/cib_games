@@ -96,7 +96,12 @@ describe('Turf over sockets with 15 players', () => {
     expect(game().history).toHaveLength(4);
     expect(game().history[3].weight).toBe(2);
     await waitFor(() => bots.every((b) => bg(b)?.final), 3000, 'everyone sees the final');
-    expect(bg(bots[0]).final.leaderboard).toHaveLength(15);
+    // the ranking stays with the host: each player gets only their own rank, the projector none
+    for (const b of bots) {
+      expect(Object.keys(bg(b).final).sort()).toEqual(['of', 'rank', 'total']);
+      expect(bg(b).final.of).toBe(15);
+    }
+    expect('leaderboard' in screen.view.game).toBe(false);
     expect(bots.flatMap((b) => b.actionErrors.filter((e) => e.startsWith('bot crashed')))).toEqual([]);
     // standings now include Turf
     expect(host().view.standings.games.map((g: any) => g.gameId)).toContain('turf');

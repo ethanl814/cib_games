@@ -81,7 +81,7 @@ export async function run(ctx) {
   step('host ends the round; everyone sees the round results');
   await host.getByRole('button', { name: /End round/ }).click();
   await players[0].getByText('Round over').first().waitFor();
-  await screen.getByText('Round results').waitFor();
+  await screen.getByText('Round over').first().waitFor();
   await shot(players[0], 'player-5-final');
   await shot(screen, 'screen-3-final', false);
 
@@ -113,7 +113,7 @@ export async function run(ctx) {
   await host.getByRole('button', { name: 'Join screen' }).click();
   await screen.getByText('Open this on your laptop').waitFor();
   await host.getByRole('button', { name: 'Game', exact: true }).click();
-  await screen.getByText('Round results').waitFor();
+  await screen.getByText('Round over').first().waitFor();
   const lobby = await ctx.newPage({ width: 1366, height: 820 }, 'late-player');
   await lobby.goto(ctx.base);
   await lobby.getByPlaceholder('e.g. Alex K').fill('Late Larry');
@@ -137,7 +137,7 @@ export async function run(ctx) {
     // N players plus the late joiner, all back without touching anything
     await host.getByText(`${N + 1} online / ${N + 1}`).waitFor({ timeout: 15_000 });
     await Promise.all(players.map((p) => p.getByRole('button', { name: 'Switch' }).waitFor({ timeout: 15_000 })));
-    await screen.getByText('Round results').waitFor({ timeout: 10_000 });
+    await screen.getByText('Round over').first().waitFor({ timeout: 10_000 });
     if ((await host.locator('text=Round 2: Shifting city').count()) < 1) throw new Error('restored rounds missing');
     ctx.endOutage();
     step('restore OK: all players back, rounds intact');

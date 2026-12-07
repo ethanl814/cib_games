@@ -415,6 +415,7 @@ export function playerView(state: TurfState, pid: PlayerId) {
   });
   const finished = state.status === 'finished';
   const board = finished ? leaderboard(state) : null;
+  const myRank = board?.find((r) => r.id === pid)?.rank ?? 0;
   return {
     ...baseView(state),
     me: pid,
@@ -425,12 +426,14 @@ export function playerView(state: TurfState, pid: PlayerId) {
     myTotal: tot[pid],
     myHistory,
     canPlace: state.status === 'running' && state.phase === 'place',
-    final: board ? { rank: board.find((r) => r.id === pid)!.rank, of: board.length, total: tot[pid], leaderboard: board } : null,
+    // only your own result and rank: the full ranking is the host's
+    final: board ? { rank: myRank, of: board.length, total: tot[pid] } : null,
   };
 }
 
+/** The projector: no leaderboard (the ranking is the host's). */
 export function screenView(state: TurfState) {
-  return { ...baseView(state), leaderboard: state.status === 'finished' ? leaderboard(state) : null };
+  return baseView(state);
 }
 
 export function hostView(state: TurfState) {

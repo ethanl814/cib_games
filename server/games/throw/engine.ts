@@ -1038,12 +1038,11 @@ export function playerView(state: ThrowState, pid: PlayerId) {
     final:
       state.status === 'finished'
         ? (() => {
+            // only your own result and rank: the full ranking is the host's
             const res = results(state);
-            return {
-              pnl: res[pid]?.pnl ?? 0,
-              score: res[pid]?.score ?? 0,
-              table: t.humans.map((h) => ({ id: h, name: state.names[h], pnl: res[h].pnl, score: res[h].score })).sort((a, b) => b.score - a.score),
-            };
+            const mine = res[pid]?.score ?? 0;
+            const ids = Object.keys(res);
+            return { pnl: res[pid]?.pnl ?? 0, score: mine, rank: 1 + ids.filter((id) => res[id].score > mine + 1e-9).length, of: ids.length };
           })()
         : null,
   };
@@ -1073,14 +1072,8 @@ export function screenView(state: ThrowState) {
     .flatMap((t) => t.tape.filter((x) => x.hand === state.hand).map((x) => ({ id: x.id, table: t.label, seat: x.seat, price: x.price, qty: x.qty, at: x.at })))
     .sort((a, b) => b.at - a.at || b.id - a.id)
     .slice(0, 14);
-  let leaderboard: { id: string; name: string; table: string; pnl: number; score: number }[] | null = null;
-  if (state.status === 'finished') {
-    const res = results(state);
-    leaderboard = state.tables
-      .flatMap((t) => t.humans.map((h) => ({ id: h, name: state.names[h], table: t.label, pnl: res[h].pnl, score: res[h].score })))
-      .sort((a, b) => b.score - a.score);
-  }
-  return { type: 'throw' as const, ...timing(state), rules: publicRules(state.settings), tables, tape, leaderboard };
+  // no leaderboard on the projector: the ranking is the host's
+  return { type: 'throw' as const, ...timing(state), rules: publicRules(state.settings), tables, tape };
 }
 
 export function hostView(state: ThrowState) {

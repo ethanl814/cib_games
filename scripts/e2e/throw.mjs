@@ -134,7 +134,8 @@ export async function run(ctx) {
     if (await btn.count()) await btn.click();
     await host.waitForTimeout(200);
   }
-  await screen.getByText('Round results').waitFor();
+  await screen.getByText('Round over').first().waitFor();
+  await players[0].getByText(/you finished #\d+ of \d+ in this round/).waitFor();
   await players[0].getByText('Round over').first().waitFor();
   await shot(screen, 'screen-3-leaderboard', false);
 

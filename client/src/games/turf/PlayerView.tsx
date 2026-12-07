@@ -243,20 +243,7 @@ export function TurfPlayer({ g, emit, roundId, label, practice }: { g: TurfPlaye
               </span>
             )}
           </p>
-          <table style={{ maxWidth: 520 }} className="turf-table">
-            <tbody>
-              {g.final.leaderboard.map((r) => (
-                <tr key={r.id} className={r.id === g.me ? 'me' : undefined}>
-                  <td className="num">{r.rank}</td>
-                  <td>
-                    <span className="turf-swatch" style={{ background: colorOf(g.players.findIndex((p) => p.id === r.id)) }} />
-                    {r.name}
-                  </td>
-                  <td className={cx('r num', pnlClass(r.total))}>{money(r.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <p className="muted small">Only you see this. The overall ranking stays with the host until the final reveal.</p>
         </div>
       )}
     </div>

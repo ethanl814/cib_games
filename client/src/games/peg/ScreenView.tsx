@@ -36,7 +36,7 @@ export function PegScreen({ g, label, practice }: { g: PegScreenView; label: str
             </div>
           </>
         ) : (
-          <div className="title">Final points</div>
+          <div className="title">Round over</div>
         )}
       </div>
 
@@ -161,34 +161,11 @@ function EpisodeRows({ g }: { g: PegScreenView }) {
 }
 
 function Final({ g }: { g: PegScreenView }) {
-  const rows = g.final ?? [];
   return (
     <div className="screen-fill" style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 24 }}>
-      <div className="panel" style={{ overflow: 'hidden' }}>
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Player</th>
-              <th className="r">Points</th>
-              <th className="r">Speculating</th>
-              <th className="r">Committee</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 16).map((r) => (
-              <tr key={r.id}>
-                <td className="num muted">{1 + rows.filter((x) => x.points > r.points + 1e-9).length}</td>
-                <td>{r.name}</td>
-                <td className="r num">
-                  <b>{pts(r.points)}</b>
-                </td>
-                <td className={cx('r num', pnlClass(r.spec))}>{money(r.spec)}</td>
-                <td className={cx('r num', pnlClass(r.committee))}>{money(r.committee)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="panel">
+        <h2>Round over</h2>
+        <p>Your points for this round are on your laptop. The overall ranking stays with the host until the final reveal.</p>
       </div>
       <div className="panel">
         <h3>Episodes</h3>
